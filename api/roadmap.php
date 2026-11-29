@@ -18,8 +18,8 @@ if ($stream !== false) {
     fclose($stream);
 }
 
-$log = static function (string $action, string $detail): void {
-    tylilo_admin_log(0, TYLILO_ROADMAP_ASSISTANT, $action, $detail);
+$log = static function (string $action, string $detail, string $by = TYLILO_ROADMAP_ASSISTANT): void {
+    tylilo_admin_log(0, $by, $action, $detail);
 };
 
 try {

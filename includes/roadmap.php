@@ -334,6 +334,9 @@ function tylilo_roadmap_move_to(array $items, int $id, int $position): array
  */
 function tylilo_roadmap_reorder(array $ids, string $by): ?array
 {
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_remote_reorder($ids, $by);
+    }
     $changed = null;
     tylilo_roadmap_with(static function (array $data) use ($ids, $by, &$changed): array {
         $before = [];
@@ -438,6 +441,13 @@ function tylilo_roadmap_next_id(array $items): int
  */
 function tylilo_roadmap_with(?callable $change = null): array
 {
+    if (tylilo_roadmap_is_remote()) {
+        if ($change !== null) {
+            throw new LogicException('The live roadmap is changed through its API, not local storage.');
+        }
+
+        return tylilo_roadmap_remote_data();
+    }
     $dir = tylilo_turnstile_dir();
     if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
         throw new RuntimeException('Roadmap storage is not available.');
@@ -626,6 +636,9 @@ function tylilo_roadmap_change_summary(array $before, array $after): string
  */
 function tylilo_roadmap_create(array $input, string $by): array
 {
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_remote_create($input, $by);
+    }
     $result = null;
     $errors = [];
     tylilo_roadmap_with(static function (array $data) use ($input, $by, &$result, &$errors): array {
@@ -671,6 +684,9 @@ function tylilo_roadmap_create(array $input, string $by): array
  */
 function tylilo_roadmap_update(int $id, array $input, string $by, int $expectedUpdatedAt = 0): array
 {
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_remote_update($id, $input, $by, $expectedUpdatedAt);
+    }
     $result = null;
     $before = null;
     $errors = [];
@@ -725,8 +741,11 @@ function tylilo_roadmap_update(int $id, array $input, string $by, int $expectedU
 /**
  * @return array<string, mixed>|null The deleted item.
  */
-function tylilo_roadmap_delete(int $id): ?array
+function tylilo_roadmap_delete(int $id, string $by = ''): ?array
 {
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_remote_delete($id, $by);
+    }
     $deleted = null;
     tylilo_roadmap_with(static function (array $data) use ($id, &$deleted): array {
         foreach ($data['items'] as $index => $item) {
@@ -747,8 +766,11 @@ function tylilo_roadmap_delete(int $id): ?array
  * @param list<string> $areas
  * @return list<string>
  */
-function tylilo_roadmap_set_areas(array $areas): array
+function tylilo_roadmap_set_areas(array $areas, string $by = ''): array
 {
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_remote_areas($areas, $by);
+    }
     $saved = [];
     tylilo_roadmap_with(static function (array $data) use ($areas, &$saved): array {
         $data['areas'] = $areas;
@@ -962,6 +984,9 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
     if ($expected === '') {
         return ['ok' => false, 'status' => 503, 'error' => 'The roadmap API is not configured.'];
     }
+    if (tylilo_roadmap_is_remote()) {
+        return tylilo_roadmap_api_forward($method, $query, $body, $server, $expected);
+    }
     $now = time();
     $ipHash = tylilo_roadmap_api_ip_hash($server);
     $data = tylilo_roadmap_with();
@@ -1045,7 +1070,7 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
         $action = $id > 0 ? 'update' : 'create';
     }
     tylilo_roadmap_with(static fn (array $d): array => tylilo_roadmap_rate_note($d, 'write', $ipHash, $now));
-    $by = TYLILO_ROADMAP_ASSISTANT;
+    $by = tylilo_roadmap_api_actor($server);
     unset($input['action'], $input['id']);
     $expectedAt = (int) ($input['if_updated_at'] ?? 0);
     unset($input['if_updated_at']);
@@ -1055,9 +1080,35 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
         if ($item === null) {
             return ['ok' => false, 'status' => 422, 'error' => 'The item was not saved.', 'fields' => $errors] + $meta;
         }
-        $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . tylilo_roadmap_statuses()[$item['status']] . ')');
+        $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . tylilo_roadmap_statuses()[$item['status']] . ')', $by);
 
         return ['ok' => true, 'status' => 201, 'item' => tylilo_roadmap_api_item($item)];
+    }
+    if ($action === 'reorder') {
+        $ids = is_array($input['ids'] ?? null) ? array_values(array_filter(array_map('intval', $input['ids']), static fn (int $x): bool => $x > 0)) : [];
+        if ($ids === []) {
+            return ['ok' => false, 'status' => 400, 'error' => 'Give "ids", the item ids in their new Up Next order.'];
+        }
+        $moved = tylilo_roadmap_reorder($ids, $by);
+        if ($moved !== null) {
+            $log('roadmap-reorder', 'Up Next order: ' . implode('; ', array_slice($moved, 0, 12)), $by);
+        }
+        $ranks = [];
+        foreach (tylilo_roadmap_with()['items'] as $row) {
+            $ranks[(string) $row['id']] = (int) $row['rank'];
+        }
+
+        return ['ok' => true, 'status' => 200, 'moved' => $moved, 'ranks' => $ranks];
+    }
+    if ($action === 'areas') {
+        $list = is_array($input['areas'] ?? null) ? array_values(array_filter(array_map(static fn ($a): string => is_string($a) ? trim($a) : '', $input['areas']), static fn (string $a): bool => $a !== '')) : [];
+        if ($list === []) {
+            return ['ok' => false, 'status' => 422, 'error' => 'Keep at least one area.', 'fields' => ['areas' => 'Keep at least one area.']];
+        }
+        $saved = tylilo_roadmap_set_areas($list);
+        $log('roadmap-areas', 'Areas: ' . implode(', ', $saved), $by);
+
+        return ['ok' => true, 'status' => 200, 'areas' => $saved];
     }
     if ($id <= 0) {
         return ['ok' => false, 'status' => 400, 'error' => 'Give the item id.'];
@@ -1067,12 +1118,12 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
         if ($deleted === null) {
             return ['ok' => false, 'status' => 404, 'error' => 'That roadmap item was not found.'];
         }
-        $log('roadmap-delete', '#' . $id . ' ' . $deleted['title']);
+        $log('roadmap-delete', '#' . $id . ' ' . $deleted['title'], $by);
 
-        return ['ok' => true, 'status' => 200, 'deleted' => $id];
+        return ['ok' => true, 'status' => 200, 'deleted' => $id, 'item' => tylilo_roadmap_api_item($deleted)];
     }
     if ($action !== 'update') {
-        return ['ok' => false, 'status' => 400, 'error' => 'Unknown action. Use create, update, or delete.'];
+        return ['ok' => false, 'status' => 400, 'error' => 'Unknown action. Use create, update, delete, reorder, or areas.'];
     }
     [$item, $errors, $before] = tylilo_roadmap_update($id, $input, $by, $expectedAt);
     if ($item === null) {
@@ -1086,7 +1137,7 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
         return ['ok' => false, 'status' => 422, 'error' => 'The item was not saved.', 'fields' => $errors] + $meta;
     }
     if (is_array($before)) {
-        tylilo_roadmap_log_change($log, $before, $item);
+        tylilo_roadmap_log_change(static fn (string $a, string $d) => $log($a, $d, $by), $before, $item);
     }
 
     return ['ok' => true, 'status' => 200, 'item' => tylilo_roadmap_api_item($item)];
@@ -1118,4 +1169,371 @@ function tylilo_roadmap_log_change(callable $log, array $before, array $after): 
         $action = 'roadmap-reorder';
     }
     $log($action, '#' . $after['id'] . ' ' . $after['title'] . ': ' . $what . ' (now ' . ($statuses[$after['status']] ?? $after['status']) . ($after['archived'] ? ', archived' : '') . (!empty($after['ready']) ? ', ready' : '') . ')');
+}
+
+/**
+ * Who an API change is recorded as. The preview admin sends the signed-in
+ * username in X-Roadmap-Actor (with the token), recorded as "name (preview)".
+ *
+ * @param array<string, mixed> $server
+ */
+function tylilo_roadmap_api_actor(array $server): string
+{
+    $actor = trim((string) ($server['HTTP_X_ROADMAP_ACTOR'] ?? ''));
+
+    return preg_match('/^[A-Za-z0-9._@-]{1,40}$/', $actor) === 1 ? $actor . ' (preview)' : TYLILO_ROADMAP_ASSISTANT;
+}
+
+/* ---------- One roadmap: the preview uses the live list on tylilo.com ---------- */
+
+const TYLILO_ROADMAP_REMOTE_DEFAULT = 'https://tylilo.com/api/roadmap.php';
+const TYLILO_ROADMAP_REMOTE_TIMEOUT = 8;
+
+/** The live roadmap on tylilo.com could not be reached or did not answer. */
+final class TyliloRoadmapRemoteError extends RuntimeException
+{
+    /** True when a change was sent but tylilo.com did not confirm it. */
+    public bool $uncertain = false;
+}
+
+/**
+ * The live roadmap API this site reads and writes instead of its own file.
+ * Empty on production. On the preview it is tylilo.com, so there is only
+ * one roadmap. TYLILO_ROADMAP_REMOTE overrides it (tests; "off" disables).
+ */
+function tylilo_roadmap_remote_url(): string
+{
+    $env = getenv('TYLILO_ROADMAP_REMOTE');
+    if (is_string($env) && $env !== '') {
+        if ($env === 'off') {
+            return '';
+        }
+        $ok = str_starts_with($env, 'https://') || preg_match('#^http://127\.0\.0\.1:\d+/#', $env) === 1;
+
+        return $ok ? $env : '';
+    }
+
+    return function_exists('tylilo_is_preview') && tylilo_is_preview() ? TYLILO_ROADMAP_REMOTE_DEFAULT : '';
+}
+
+function tylilo_roadmap_is_remote(): bool
+{
+    return tylilo_roadmap_remote_url() !== '';
+}
+
+/**
+ * One request to the live roadmap API, server to server. The token never
+ * reaches the browser. Throws TyliloRoadmapRemoteError when there is no
+ * usable answer; never falls back to local data.
+ *
+ * @param array<string, mixed> $query
+ * @param array<string, mixed>|null $body
+ * @return array<string, mixed> Decoded body plus 'status'.
+ */
+function tylilo_roadmap_remote_request(string $method, array $query = [], ?array $body = null, string $actor = ''): array
+{
+    $url = tylilo_roadmap_remote_url();
+    $token = tylilo_roadmap_api_token();
+    if ($url === '' || $token === '') {
+        throw new TyliloRoadmapRemoteError('The live roadmap is not set up on this site.');
+    }
+    $headers = ['Accept: application/json', 'X-Roadmap-Token: ' . $token, 'User-Agent: Tylilo-Preview-Roadmap/1'];
+    if ($actor !== '' && preg_match('/^[A-Za-z0-9._@-]{1,40}$/', $actor) === 1) {
+        $headers[] = 'X-Roadmap-Actor: ' . $actor;
+    }
+    $content = '';
+    if ($body !== null) {
+        $content = (string) json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $headers[] = 'Content-Type: application/json';
+    }
+    $full = $url . ($query !== [] ? '?' . http_build_query($query) : '');
+    $attempts = $method === 'GET' ? 2 : 1;
+    $status = 0;
+    $decoded = null;
+    for ($try = 0; $try < $attempts; $try++) {
+        $context = stream_context_create([
+            'http' => [
+                'method' => $method,
+                'header' => implode("\r\n", $headers),
+                'content' => $content,
+                'timeout' => TYLILO_ROADMAP_REMOTE_TIMEOUT,
+                'ignore_errors' => true,
+                'follow_location' => 0,
+            ],
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
+        ]);
+        $http_response_header = [];
+        $raw = @file_get_contents($full, false, $context);
+        $lines = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : $http_response_header;
+        $status = 0;
+        foreach ($lines as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string) $line, $m) === 1) {
+                $status = (int) $m[1];
+            }
+        }
+        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if ($status > 0 && is_array($decoded)) {
+            $decoded['status'] = $status;
+
+            return $decoded;
+        }
+    }
+    error_log('Roadmap: no usable answer from the live roadmap (HTTP ' . $status . ', ' . $method . ').');
+    $error = new TyliloRoadmapRemoteError('The live roadmap on tylilo.com did not answer' . ($status > 0 ? ' (HTTP ' . $status . ')' : '') . '.');
+    $error->uncertain = $method !== 'GET';
+    throw $error;
+}
+
+/**
+ * @param array<string, mixed> $item
+ * @return array<string, mixed>
+ */
+function tylilo_roadmap_remote_item(array $item): array
+{
+    return tylilo_roadmap_normalize_item(array_diff_key($item, ['status_label' => 1, 'created_at_et' => 1, 'updated_at_et' => 1]));
+}
+
+/**
+ * The whole live roadmap, read once per request (writes clear the copy).
+ */
+function tylilo_roadmap_remote_data(bool $forget = false): array
+{
+    static $cache = null;
+    if ($forget) {
+        $cache = null;
+
+        return [];
+    }
+    if ($cache !== null) {
+        return $cache;
+    }
+    tylilo_roadmap_retire_local();
+    $reply = tylilo_roadmap_remote_request('GET', ['view' => 'all', 'sort' => 'rank']);
+    if ((int) $reply['status'] !== 200 || !is_array($reply['items'] ?? null)) {
+        throw new TyliloRoadmapRemoteError('The live roadmap on tylilo.com answered with an error (HTTP ' . (int) $reply['status'] . ').');
+    }
+    $data = tylilo_roadmap_normalize([
+        'items' => array_values(array_filter($reply['items'], 'is_array')),
+        'areas' => is_array($reply['areas'] ?? null) ? $reply['areas'] : [],
+        'seeded' => true,
+    ]);
+    $data['rates'] = [];
+    $data['remote'] = true;
+    $cache = $data;
+
+    return $data;
+}
+
+/**
+ * The preview's own roadmap.json is no longer used. Keep it, renamed, as an
+ * archive instead of deleting it.
+ */
+function tylilo_roadmap_retire_local(): void
+{
+    $path = tylilo_roadmap_path();
+    if (!is_file($path)) {
+        return;
+    }
+    $archive = dirname($path) . '/roadmap-retired-' . gmdate('Ymd-His') . '.json';
+    if (!@rename($path, $archive)) {
+        error_log('Roadmap: could not archive the local roadmap.json.');
+    }
+}
+
+/**
+ * @param array<string, mixed> $reply
+ * @return array<string, string>
+ */
+function tylilo_roadmap_remote_errors(array $reply): array
+{
+    $fields = is_array($reply['fields'] ?? null) ? array_map('strval', $reply['fields']) : [];
+    if ($fields !== []) {
+        return $fields;
+    }
+    $status = (int) ($reply['status'] ?? 0);
+    $message = is_string($reply['error'] ?? null) ? $reply['error'] : 'The live roadmap refused the change.';
+    if ($status === 404) {
+        return ['id' => 'That roadmap item was not found.'];
+    }
+    if ($status === 409) {
+        return ['conflict' => $message];
+    }
+    if ($status === 429 || $status >= 500 || $status === 401 || $status === 503) {
+        throw new TyliloRoadmapRemoteError('The live roadmap on tylilo.com refused the change: ' . $message);
+    }
+
+    return ['form' => $message];
+}
+
+/**
+ * @param array<string, mixed> $input
+ * @return array{0: array<string, mixed>|null, 1: array<string, string>}
+ */
+function tylilo_roadmap_remote_create(array $input, string $by): array
+{
+    unset($input['rank']);
+    $reply = tylilo_roadmap_remote_request('POST', [], ['action' => 'create'] + $input, $by);
+    tylilo_roadmap_remote_data(true);
+    if (!empty($reply['ok']) && is_array($reply['item'] ?? null)) {
+        return [tylilo_roadmap_remote_item($reply['item']), []];
+    }
+
+    return [null, tylilo_roadmap_remote_errors($reply)];
+}
+
+/**
+ * @param array<string, mixed> $input
+ * @return array{0: array<string, mixed>|null, 1: array<string, string>, 2: array<string, mixed>|null}
+ */
+function tylilo_roadmap_remote_update(int $id, array $input, string $by, int $expectedUpdatedAt): array
+{
+    $before = null;
+    foreach (tylilo_roadmap_remote_data()['items'] as $item) {
+        if ((int) $item['id'] === $id) {
+            $before = $item;
+        }
+    }
+    $body = $input + ($expectedUpdatedAt > 0 ? ['if_updated_at' => $expectedUpdatedAt] : []);
+    $reply = tylilo_roadmap_remote_request('PATCH', ['id' => (string) $id], $body, $by);
+    tylilo_roadmap_remote_data(true);
+    if (!empty($reply['ok']) && is_array($reply['item'] ?? null)) {
+        $item = tylilo_roadmap_remote_item($reply['item']);
+
+        return [$item, [], $before ?? $item];
+    }
+
+    return [null, tylilo_roadmap_remote_errors($reply), null];
+}
+
+/**
+ * @return array<string, mixed>|null
+ */
+function tylilo_roadmap_remote_delete(int $id, string $by): ?array
+{
+    $reply = tylilo_roadmap_remote_request('DELETE', ['id' => (string) $id], null, $by);
+    tylilo_roadmap_remote_data(true);
+    if (!empty($reply['ok'])) {
+        return is_array($reply['item'] ?? null) ? tylilo_roadmap_remote_item($reply['item']) : ['id' => $id, 'title' => '#' . $id];
+    }
+    if ((int) $reply['status'] === 404) {
+        return null;
+    }
+    throw new TyliloRoadmapRemoteError('The live roadmap on tylilo.com refused the delete.');
+}
+
+/**
+ * @param list<int> $ids
+ * @return list<string>|null
+ */
+function tylilo_roadmap_remote_reorder(array $ids, string $by): ?array
+{
+    $reply = tylilo_roadmap_remote_request('POST', [], ['action' => 'reorder', 'ids' => array_values(array_map('intval', $ids))], $by);
+    tylilo_roadmap_remote_data(true);
+    if (empty($reply['ok'])) {
+        if ((int) $reply['status'] === 400) {
+            return null;
+        }
+        throw new TyliloRoadmapRemoteError('The live roadmap on tylilo.com refused the new order.');
+    }
+
+    return is_array($reply['moved'] ?? null) ? array_map('strval', $reply['moved']) : null;
+}
+
+/**
+ * @param list<string> $areas
+ * @return list<string>
+ */
+function tylilo_roadmap_remote_areas(array $areas, string $by): array
+{
+    $reply = tylilo_roadmap_remote_request('POST', [], ['action' => 'areas', 'areas' => array_values($areas)], $by);
+    tylilo_roadmap_remote_data(true);
+    if (empty($reply['ok']) || !is_array($reply['areas'] ?? null)) {
+        throw new TyliloRoadmapRemoteError('The live roadmap on tylilo.com refused the area list.');
+    }
+
+    return array_map('strval', $reply['areas']);
+}
+
+/**
+ * Small lock-protected store for the preview API's failed-token counter,
+ * now that the preview has no roadmap.json of its own.
+ */
+function tylilo_roadmap_rates_with(?callable $change = null): array
+{
+    $path = dirname(tylilo_roadmap_path()) . '/roadmap-rates.json';
+    $handle = @fopen($path, 'c+');
+    if ($handle === false) {
+        throw new RuntimeException('Roadmap storage is not available.');
+    }
+    @chmod($path, 0600);
+    try {
+        flock($handle, $change === null ? LOCK_SH : LOCK_EX);
+        $raw = stream_get_contents($handle);
+        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        $data = ['rates' => is_array($decoded['rates'] ?? null) ? array_values(array_filter($decoded['rates'], 'is_array')) : []];
+        if ($change === null) {
+            return $data;
+        }
+        $data = $change($data);
+        rewind($handle);
+        ftruncate($handle, 0);
+        fwrite($handle, (string) json_encode(['rates' => $data['rates']]));
+        fflush($handle);
+
+        return $data;
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
+
+/**
+ * The preview's /api/roadmap.php: check the token here (constant-time,
+ * with the failed-attempt limit), then pass the request to the live API.
+ *
+ * @param array<string, mixed> $query
+ * @param array<string, mixed> $server
+ * @return array<string, mixed>
+ */
+function tylilo_roadmap_api_forward(string $method, array $query, string $body, array $server, string $expected): array
+{
+    $now = time();
+    $ipHash = tylilo_roadmap_api_ip_hash($server);
+    if (tylilo_roadmap_rate_over(tylilo_roadmap_rates_with(), 'fail', $ipHash, TYLILO_ROADMAP_FAIL_MAX, $now)) {
+        return ['ok' => false, 'status' => 429, 'error' => 'Too many failed attempts. Try again later.', 'retry_after' => TYLILO_ROADMAP_RATE_WINDOW];
+    }
+    $given = tylilo_roadmap_api_given_token($server);
+    if ($given === '' || !hash_equals(hash('sha256', $expected), hash('sha256', $given))) {
+        tylilo_roadmap_rates_with(static fn (array $d): array => tylilo_roadmap_rate_note($d, 'fail', $ipHash, $now));
+
+        return ['ok' => false, 'status' => 401, 'error' => 'A valid roadmap token is required.'];
+    }
+    if (!in_array($method, ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'], true)) {
+        return ['ok' => false, 'status' => 405, 'error' => 'Use GET, POST, PATCH, or DELETE.', 'allow' => 'GET, POST, PATCH, DELETE'];
+    }
+    if (strlen($body) > TYLILO_ROADMAP_API_BODY_MAX) {
+        return ['ok' => false, 'status' => 413, 'error' => 'The request body is too large.'];
+    }
+    $input = null;
+    if (trim($body) !== '') {
+        $type = strtolower((string) ($server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? ''));
+        if (!str_contains($type, 'application/json')) {
+            return ['ok' => false, 'status' => 415, 'error' => 'Send a JSON body with Content-Type: application/json.'];
+        }
+        $input = json_decode($body, true);
+        if (!is_array($input) || array_is_list($input) && $input !== []) {
+            return ['ok' => false, 'status' => 400, 'error' => 'The body must be a JSON object.'];
+        }
+    } elseif (!in_array($method, ['GET', 'HEAD', 'DELETE'], true)) {
+        $input = [];
+    }
+    $query = array_filter($query, static fn ($v): bool => is_string($v));
+    try {
+        $reply = tylilo_roadmap_remote_request($method === 'HEAD' ? 'GET' : $method, $query, $input);
+    } catch (TyliloRoadmapRemoteError $error) {
+        return ['ok' => false, 'status' => 502, 'error' => 'The live roadmap on tylilo.com could not be reached.' . ($error->uncertain ? ' The change may or may not have been saved: read the item back before retrying.' : '')];
+    }
+    $reply['live'] = 'tylilo.com';
+
+    return $reply;
 }
