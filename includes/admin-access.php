@@ -27,6 +27,7 @@ function tylilo_admin_permission_catalog(): array
             'notes' => ['label' => 'Own private notes and to-dos', 'short' => 'Notes', 'invite_default' => true],
             'feedback' => ['label' => 'Game feedback', 'short' => 'Feedback', 'invite_default' => true],
             'ideas' => ['label' => 'Shared ideas board', 'short' => 'Ideas', 'invite_default' => true],
+            'roadmap' => ['label' => 'Shared roadmap (read and edit)', 'short' => 'Roadmap', 'invite_default' => false],
         ],
         'Consulting' => [
             'inquiries.view' => ['label' => 'View consulting inquiries', 'short' => 'Inquiries', 'invite_default' => false],

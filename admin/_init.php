@@ -63,6 +63,9 @@ function tylilo_admin_menu_groups(array $user): array
     }
 
     $site = [];
+    if (tylilo_admin_can($user, 'roadmap')) {
+        $site[] = ['/admin/roadmap.php', 'Roadmap'];
+    }
     if (tylilo_admin_is_owner($user)) {
         $site[] = ['/admin/users.php', 'Users'];
         $site[] = ['/admin/activity.php', 'Activity'];
@@ -277,6 +280,26 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
             }
         } catch (Throwable $e) {
             $open = 0;
+        }
+        if (tylilo_admin_can($user, 'roadmap')) {
+            $active = 0;
+            $waiting = 0;
+            try {
+                require_once dirname(__DIR__) . '/includes/roadmap.php';
+                foreach (tylilo_roadmap_with()['items'] as $item) {
+                    if (!empty($item['archived']) || $item['status'] === 'done') {
+                        continue;
+                    }
+                    $active++;
+                    if ($item['status'] === 'waiting_ryan') {
+                        $waiting++;
+                    }
+                }
+            } catch (Throwable $e) {
+                $active = 0;
+            }
+            $body .= '<p>' . ($active === 0 ? 'No active roadmap items' : ($active === 1 ? '1 active roadmap item' : $active . ' active roadmap items')) . ($waiting > 0 ? ', ' . $waiting . ' waiting on Ryan' : '') . '.</p>';
+            $actions[] = ['/admin/roadmap.php', 'Open roadmap'];
         }
         if (tylilo_admin_can($user, 'ideas')) {
             $body .= '<p>' . ($open === 0 ? 'No open ideas' : ($open === 1 ? '1 open idea' : $open . ' open ideas')) . ($total > 0 ? ' (' . $total . ' in total)' : '') . '.</p>';

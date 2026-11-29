@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$dir = sys_get_temp_dir() . '/tylilo-roadmap-ui-' . getmypid();
+if (!mkdir($dir, 0700, true) && !is_dir($dir)) {
+    fwrite(STDERR, "could not create test data dir\n");
+    exit(1);
+}
+putenv('TYLILO_DATA_DIR=' . $dir);
+putenv('TYLILO_ADMIN_STORE=json');
+$_SERVER['SCRIPT_FILENAME'] = __FILE__;
+require $root . '/includes/bootstrap.php';
+require $root . '/includes/admin.php';
+require_once $root . '/includes/roadmap.php';
+
+$failed = 0;
+$checks = 0;
+
+function check(bool $ok, string $label): void
+{
+    global $failed, $checks;
+    $checks++;
+    echo ($ok ? 'ok  ' : 'not ok  ') . $label . "\n";
+    if (!$ok) {
+        $failed++;
+    }
+}
+
+$user = static fn (int $id, string $name, string $role, array $perms): array => [
+    'id' => $id, 'username' => $name, 'password_hash' => 'x', 'role' => $role, 'disabled' => 0,
+    'permissions' => $perms, 'totp_secret' => '', 'totp_enabled' => 0, 'recovery_hashes' => '[]',
+    'created_at' => time(), 'session_version' => 1,
+];
+tylilo_admin_with(static function (array $data) use ($user): array {
+    $data['users'] = [
+        $user(1, 'ryan', 'owner', tylilo_admin_default_permissions(true)),
+        $user(2, 'sam', 'member', ['notes' => 1, 'roadmap' => 1]),
+        $user(3, 'lee', 'member', ['notes' => 1]),
+    ];
+    $data['seeded'] = true;
+
+    return $data;
+});
+
+$port = 20000 + (getmypid() % 20000);
+$cmd = 'exec env TYLILO_TEST_LOGIN=1 TYLILO_DATA_DIR=' . escapeshellarg($dir) . ' TYLILO_ADMIN_STORE=json '
+    . escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($root) . ' ' . escapeshellarg($root . '/tests/roadmap-ui-router.php');
+$proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+$base = 'http://127.0.0.1:' . $port;
+$up = false;
+for ($i = 0; $i < 50 && !$up; $i++) {
+    usleep(100000);
+    $up = @fsockopen('127.0.0.1', $port) !== false;
+}
+check($up, 'the test server started');
+
+/**
+ * @return array{0: int, 1: string, 2: array<string, string>}
+ */
+function http(string $method, string $url, array $cookies = [], array $post = []): array
+{
+    global $base;
+    $headers = [];
+    if ($cookies !== []) {
+        $headers[] = 'Cookie: ' . implode('; ', array_map(static fn ($k, $v): string => $k . '=' . $v, array_keys($cookies), $cookies));
+    }
+    $opts = ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'header' => ''];
+    if ($method === 'POST') {
+        $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+        $opts['content'] = http_build_query($post);
+    }
+    $opts['header'] = implode("\r\n", $headers);
+    $body = (string) @file_get_contents($base . $url, false, stream_context_create(['http' => $opts]));
+    $status = 0;
+    $out = [];
+    foreach ($http_response_header ?? [] as $line) {
+        if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m) === 1) {
+            $status = (int) $m[1];
+        } elseif (str_contains($line, ':')) {
+            [$k, $v] = explode(':', $line, 2);
+            $out[strtolower(trim($k))] = trim($v);
+        }
+    }
+
+    return [$status, $body, $out];
+}
+
+function login(string $name): array
+{
+    [, , $headers] = http('GET', '/__test_login?as=' . $name);
+    preg_match('/tylilo=([^;]+)/', $headers['set-cookie'] ?? '', $m);
+
+    return ['tylilo' => $m[1] ?? ''];
+}
+
+function csrf_from(string $html): string
+{
+    preg_match('/name="csrf" value="([^"]+)"/', $html, $m);
+
+    return $m[1] ?? '';
+}
+
+// Signed out.
+[$status, , $headers] = http('GET', '/admin/roadmap.php');
+check($status === 303 && ($headers['location'] ?? '') === '/admin/', 'signed-out visitors are sent to the sign-in page');
+
+// Owner.
+$ryan = login('ryan');
+[$status, $page, $headers] = http('GET', '/admin/roadmap.php', $ryan);
+check($status === 200, 'the owner can open the roadmap');
+check(str_contains($headers['x-robots-tag'] ?? '', 'noindex'), 'the roadmap page is noindex');
+check(str_contains($page, '<h1 class="tagline">Roadmap</h1>') && substr_count($page, '<h1') === 1, 'one h1 names the page');
+check(str_contains($page, 'href="/admin/roadmap.php" aria-current="page"'), 'Roadmap is the current menu item');
+check(str_contains($page, 'Add the starter items'), 'an empty production roadmap offers the starter import to the owner');
+check(str_contains($page, '<label for="rf-view">View</label>') && str_contains($page, '<label for="rf-status">Status</label>') && str_contains($page, '<label for="rf-area">Area</label>') && str_contains($page, '<label for="rf-sort">Sort by</label>'), 'filters have visible labels');
+check(str_contains($page, 'id="rm-areas"'), 'the owner can edit the area list');
+$csrf = csrf_from($page);
+
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => 'bad', 'action' => 'import']);
+check($status === 200 && tylilo_roadmap_with()['items'] === [], 'a bad CSRF token changes nothing');
+[$status, , $headers] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'import']);
+$data = tylilo_roadmap_with();
+check($status === 303 && count($data['items']) === count(tylilo_roadmap_starter_items()) && $data['seeded'], 'the owner imports the starter items once');
+http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'import']);
+check(count(tylilo_roadmap_with()['items']) === count(tylilo_roadmap_starter_items()), 'importing again does not duplicate items');
+
+[, $page] = http('GET', '/admin/roadmap.php', $ryan);
+check(str_contains($page, 'Added 13 starter items.') || str_contains($page, 'starter items were already added'), 'a status message confirms the import');
+check(str_contains($page, 'role="status" aria-live="polite"'), 'notices sit in a live region');
+check(str_contains($page, 'Launch: merge the preview into tylilo.com') && !str_contains($page, 'Playtest report uploads'), 'the active view lists open items and hides archived ones');
+check(preg_match('/Updated [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET/', $page) === 1, 'timestamps are shown in ET');
+check(str_contains($page, '<label for="rm-quick-1" class="visually-hidden">Status for '), 'each quick status select has a label');
+[, $archivedPage] = http('GET', '/admin/roadmap.php?view=archived', $ryan);
+check(str_contains($archivedPage, 'Playtest report uploads') && str_contains($archivedPage, 'Canceled by Ryan'), 'the archived view shows the canceled playtest item');
+[, $seoPage] = http('GET', '/admin/roadmap.php?area=SEO&sort=title', $ryan);
+check(str_contains($seoPage, 'Check Search Console') && !str_contains($seoPage, 'Tighten DMARC'), 'the area filter works');
+
+// New item with errors, then valid.
+[, $newPage] = http('GET', '/admin/roadmap.php?new=1', $ryan);
+check(str_contains($newPage, '<label for="rm-title">Title</label>') && str_contains($newPage, 'type="date"') && str_contains($newPage, 'aria-describedby="rm-notes-hint"'), 'the new-item form has labeled fields');
+[$status, $errPage] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => '0', 'title' => '', 'area' => 'SEO', 'status' => 'planned', 'priority' => 'high', 'target' => '2026-13-40', 'owner' => '', 'notes' => '']);
+check($status === 200 && str_contains($errPage, 'id="rm-title"') && str_contains($errPage, 'aria-invalid="true" aria-describedby="title-error"') && str_contains($errPage, 'id="title-error"'), 'a missing title is marked invalid and explained');
+check(str_contains($errPage, 'aria-describedby="target-error"') && str_contains($errPage, 'role="alert"'), 'a bad date is explained and the summary is announced');
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => '0', 'title' => 'Write case studies <b>', 'area' => 'Consulting', 'status' => 'idea', 'priority' => 'medium', 'target' => '2027-01-15', 'owner' => 'sam', 'notes' => "Two short ones\n\n<img src=x onerror=alert(1)>"]);
+$items = tylilo_roadmap_with()['items'];
+$new = end($items);
+check($status === 303 && $new['title'] === 'Write case studies <b>' && $new['owner'] === 'sam' && $new['created_by'] === 'ryan', 'the owner adds an item');
+[, $page] = http('GET', '/admin/roadmap.php?sort=created', $ryan);
+check(str_contains($page, 'Write case studies &lt;b&gt;') && !str_contains($page, '<img src=x') && str_contains($page, '&lt;img src=x'), 'titles and notes are escaped');
+
+// Edit, conflict, status, archive, delete.
+$newId = (int) $new['id'];
+[, $editPage] = http('GET', '/admin/roadmap.php?id=' . $newId, $ryan);
+check(str_contains($editPage, 'Edit item') && str_contains($editPage, 'name="updated_at" value="' . $new['updated_at'] . '"') && str_contains($editPage, 'History'), 'the edit form loads with history');
+sleep(1);
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => (string) $newId, 'updated_at' => (string) $new['updated_at'], 'title' => 'Write case studies', 'area' => 'Consulting', 'status' => 'idea', 'priority' => 'high', 'target' => '', 'owner' => 'Ryan', 'notes' => 'Two']);
+$edited = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['id'] === $newId))[0];
+check($status === 303 && $edited['status'] === 'idea' && $edited['priority'] === 'high' && $edited['target'] === '' && $edited['updated_by'] === 'ryan', 'the owner edits an item');
+[$status, $conflict] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => (string) $newId, 'updated_at' => (string) $new['updated_at'], 'title' => 'Old copy', 'area' => 'Consulting', 'status' => 'idea', 'priority' => 'low', 'target' => '', 'owner' => '', 'notes' => '']);
+check($status === 200 && str_contains($conflict, 'changed since you opened it'), 'saving a stale copy is refused with an explanation');
+
+$sam = login('sam');
+[$status, $samPage] = http('GET', '/admin/roadmap.php', $sam);
+check($status === 200 && str_contains($samPage, 'Write case studies') && !str_contains($samPage, 'id="rm-areas"') && !str_contains($samPage, 'Add the starter items'), 'a member with roadmap access can read it, without owner-only tools');
+$samCsrf = csrf_from($samPage);
+[$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'status', 'id' => (string) $newId, 'status' => 'in_progress']);
+$edited = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['id'] === $newId))[0];
+check($status === 303 && $edited['status'] === 'in_progress' && $edited['updated_by'] === 'sam', 'a member changes the status');
+[$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'areas', 'areas' => 'Hacked']);
+check($status === 403 && !in_array('Hacked', tylilo_roadmap_with()['areas'], true), 'only the owner can change the area list');
+[$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'archive', 'id' => (string) $newId, 'archived' => '1']);
+$edited = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['id'] === $newId))[0];
+check($status === 303 && $edited['archived'] === true, 'archive moves an item out of the active view');
+[$status, $delPage] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'delete', 'id' => (string) $newId]);
+check($status === 200 && str_contains($delPage, 'Tick the box to confirm the delete.'), 'delete needs the confirmation box');
+[$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'delete', 'id' => (string) $newId, 'confirm' => '1']);
+$ids = array_map(static fn (array $i): int => $i['id'], tylilo_roadmap_with()['items']);
+check($status === 303 && !in_array($newId, $ids, true), 'a confirmed delete removes the item');
+
+$lee = login('lee');
+[$status] = http('GET', '/admin/roadmap.php', $lee);
+check($status === 403, 'a member without roadmap access gets 403');
+[$status] = http('POST', '/admin/roadmap.php', $lee, ['csrf' => 'x', 'action' => 'delete', 'id' => '1', 'confirm' => '1']);
+check($status === 403 && in_array(1, array_map(static fn (array $i): int => $i['id'], tylilo_roadmap_with()['items']), true), 'a member without access cannot change items');
+[, $leeHome] = http('GET', '/admin/', $lee);
+check(!str_contains($leeHome, 'href="/admin/roadmap.php"'), 'members without access do not see the menu link');
+[, $ryanHome] = http('GET', '/admin/', $ryan);
+check(str_contains($ryanHome, 'Open roadmap') && preg_match('/\d+ active roadmap items?, \d+ waiting on Ryan/', $ryanHome) === 1, 'the dashboard Site card summarizes the roadmap');
+
+// Activity log.
+$activity = tylilo_admin_with(static fn (array $d): array => $d)['activity'];
+$actions = array_map(static fn (array $row): string => $row['action'], $activity);
+foreach (['roadmap-create', 'roadmap-edit', 'roadmap-status', 'roadmap-archive', 'roadmap-delete'] as $action) {
+    check(in_array($action, $actions, true), 'Activity log records ' . $action);
+}
+$statusRow = array_values(array_filter($activity, static fn (array $row): bool => $row['action'] === 'roadmap-status'));
+check(($statusRow[0]['username'] ?? '') === 'sam', 'Activity log names who changed the item');
+
+// API over HTTP: refused without a configured token.
+[$status, $body, $headers] = http('GET', '/api/roadmap.php');
+check($status === 503 && str_contains($body, 'not configured') && str_contains($headers['x-robots-tag'] ?? '', 'noindex'), 'the API refuses requests when no token is configured');
+
+proc_terminate($proc);
+proc_close($proc);
+shell_exec('rm -rf ' . escapeshellarg($dir));
+echo "\n{$checks} checks, {$failed} failed\n";
+exit($failed === 0 ? 0 : 1);

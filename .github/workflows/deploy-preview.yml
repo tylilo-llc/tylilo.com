@@ -412,6 +412,62 @@ jobs:
           fi
           echo "The setup code was not printed."
 
+      - name: Upload the roadmap API token to preview data only
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          ROADMAP_API_TOKEN: ${{ secrets.ROADMAP_API_TOKEN }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [ -z "${ROADMAP_API_TOKEN}" ]; then
+            echo "ROADMAP_API_TOKEN is not set."
+            echo "The preview roadmap API refuses every request until that repository secret exists."
+            echo "The token was not printed."
+            exit 0
+          fi
+          if [ "${#ROADMAP_API_TOKEN}" -lt 32 ]; then
+            echo "ROADMAP_API_TOKEN is shorter than 32 characters. The API treats it as unset."
+          fi
+          umask 077
+          work=$(mktemp -d)
+          php -r 'file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export(getenv("ROADMAP_API_TOKEN"), true).";\n");' "$work/roadmap-api.php"
+          upload() {
+            local dest="$1"
+            case "$dest" in
+              *tylilo-data/*)
+                echo "Refusing to write a preview secret into a production data path."
+                return 1
+                ;;
+            esac
+            curl -k --silent --show-error --ftp-ssl --ssl-reqd --ftp-pasv --ftp-create-dirs \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+              -T "$work/roadmap-api.php" \
+              "ftp://${FTP_SERVER}/${dest}"
+          }
+          dests=(
+            "tylilo-preview-data/roadmap-api.php"
+            "public_html/tylilo-preview-data/roadmap-api.php"
+            "public_html/preview.tylilo.com/data/roadmap-api.php"
+          )
+          stored=0
+          for dest in "${dests[@]}"; do
+            if upload "$dest"; then
+              echo "Stored the roadmap API token at ${dest}."
+              stored=$((stored + 1))
+            else
+              echo "Could not store the roadmap API token at ${dest}."
+            fi
+          done
+          rm -rf "$work"
+          if [ "$stored" -eq 0 ]; then
+            echo "The roadmap API token was not stored in preview data."
+            exit 1
+          fi
+          echo "The token was not printed."
+
       - name: Upload the consulting mail password and a self-test token to preview data only
         if: steps.ftp.outputs.ready == 'true'
         env:
