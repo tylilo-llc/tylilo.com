@@ -115,6 +115,10 @@ function tylilo_client_feedback_row(array $item): array
         'updated_at' => (int) ($item['updated_at'] ?? 0),
         'resolved' => (int) ($item['resolved'] ?? 0),
         'read_by' => is_array($item['read_by'] ?? null) ? $item['read_by'] : [],
+        'roadmap_id' => (int) ($item['roadmap_id'] ?? 0),
+        'roadmap_title' => (string) ($item['roadmap_title'] ?? ''),
+        'roadmap_at' => (int) ($item['roadmap_at'] ?? 0),
+        'roadmap_by' => (string) ($item['roadmap_by'] ?? ''),
     ];
 }
 
@@ -447,4 +451,131 @@ function tylilo_client_feedback_send_file(array $row, string $stored): void
     header('Content-Length: ' . (string) filesize($path));
     readfile($path);
     exit;
+}
+
+/* ---------- From client feedback to a roadmap item ---------- */
+
+/** Absolute admin link to one feedback item (used inside roadmap notes). */
+function tylilo_client_feedback_admin_url(int $id): string
+{
+    return rtrim(TYLILO_URL, '/') . '/admin/client-feedback.php?id=' . $id;
+}
+
+/** The feedback id a roadmap item came from, read from its notes, or 0. */
+function tylilo_client_feedback_id_in_notes(string $notes): int
+{
+    return preg_match('#/admin/client-feedback\.php\?id=(\d+)#', $notes, $m) === 1 ? (int) $m[1] : 0;
+}
+
+/** A short roadmap title drawn from the feedback text. */
+function tylilo_client_feedback_roadmap_title(array $row): string
+{
+    $text = trim((string) preg_replace('/\s+/u', ' ', (string) strtok($row['text'] . "\n", "\n")));
+    if ($text === '') {
+        return 'Client feedback #' . $row['id'];
+    }
+    if (preg_match('/^(.{12,90}?[.!?])(\s|$)/u', $text, $m) === 1) {
+        $text = $m[1];
+    }
+    if (mb_strlen($text) > 90) {
+        $cut = mb_substr($text, 0, 88);
+        $space = mb_strrpos($cut, ' ');
+        $text = rtrim(mb_substr($cut, 0, $space !== false && $space > 40 ? $space : 88), " ,;:-") . '…';
+    }
+
+    return $text;
+}
+
+/** The line that ties a roadmap item back to its feedback. */
+function tylilo_client_feedback_source_line(array $row): string
+{
+    return 'From [client feedback #' . $row['id'] . '](' . tylilo_client_feedback_admin_url($row['id']) . ') on the preview.';
+}
+
+/**
+ * Values for a new (unsaved) roadmap item. Attachments are linked through
+ * the feedback in admin, never copied.
+ *
+ * @param array<string, mixed> $row
+ * @param list<string> $areas
+ * @return array<string, mixed>
+ */
+function tylilo_client_feedback_roadmap_prefill(array $row, array $areas): array
+{
+    $types = tylilo_client_feedback_types();
+    $who = $row['company'] !== '' ? $row['company'] : $row['client_name'];
+    $person = $row['contact_name'] . ($row['username'] !== '' ? ' (' . $row['username'] . ')' : '');
+    $pageLine = tylilo_client_feedback_page_label($row['page']);
+    if ($row['page'] !== 'general') {
+        $pageLine = '[' . $pageLine . '](' . rtrim(TYLILO_URL, '/') . $row['page'] . ')';
+    }
+    $files = count(tylilo_feedback_attachments($row));
+    $head = tylilo_client_feedback_source_line($row) . "\n\n"
+        . '- Kind: ' . ($types[$row['type']] ?? 'Comment') . "\n"
+        . '- Page: ' . $pageLine . "\n"
+        . '- Client: ' . trim($who . ($person !== '' ? ', ' . $person : '')) . "\n"
+        . '- Sent: ' . tylilo_client_when($row['created_at']) . "\n"
+        . ($files > 0 ? '- Attachments: ' . $files . ' (open them from [the feedback in admin](' . tylilo_client_feedback_admin_url($row['id']) . '))' . "\n" : '')
+        . "\nWhat the client wrote:\n\n";
+    $room = TYLILO_ROADMAP_NOTES_MAX - mb_strlen($head) - 1;
+    $text = $row['text'];
+    if (mb_strlen($text) > $room) {
+        $text = mb_substr($text, 0, max(0, $room - 1)) . '…';
+    }
+    $area = '';
+    foreach (['Consulting', 'Clients'] as $want) {
+        foreach ($areas as $known) {
+            if ($area === '' && strcasecmp($known, $want) === 0) {
+                $area = $known;
+            }
+        }
+    }
+
+    return [
+        'title' => tylilo_client_feedback_roadmap_title($row),
+        'notes' => $head . $text,
+        'area' => $area !== '' ? $area : (string) ($areas[0] ?? ''),
+        'status' => 'idea',
+        'priority' => 'medium',
+        'owner' => '',
+        'target' => '',
+        'ready' => false,
+    ];
+}
+
+/** Keep the source link in the notes even if it was edited out. */
+function tylilo_client_feedback_keep_source(string $notes, array $row): string
+{
+    if (tylilo_client_feedback_id_in_notes($notes) === $row['id']) {
+        return $notes;
+    }
+    $line = tylilo_client_feedback_source_line($row);
+    $room = TYLILO_ROADMAP_NOTES_MAX - mb_strlen($line) - 2;
+    $notes = rtrim(mb_strlen($notes) > $room ? mb_substr($notes, 0, max(0, $room - 1)) . '…' : $notes);
+
+    return ($notes !== '' ? $notes . "\n\n" : '') . $line;
+}
+
+/** Record that a feedback item became roadmap item #$roadmapId. */
+function tylilo_client_feedback_set_roadmap(int $id, int $roadmapId, string $title, string $by, ?int $now = null): bool
+{
+    $now ??= time();
+    $done = false;
+    tylilo_clients_with(static function (array $data) use ($id, $roadmapId, $title, $by, $now, &$done): array {
+        foreach ($data['feedback'] as &$item) {
+            if ((int) ($item['id'] ?? 0) === $id) {
+                $item['roadmap_id'] = $roadmapId;
+                $item['roadmap_title'] = $title;
+                $item['roadmap_at'] = $now;
+                $item['roadmap_by'] = $by;
+                $done = true;
+                tylilo_client_history_add($data, (int) ($item['client_id'] ?? 0), ['username' => $by], 'client-feedback-roadmap', 'Feedback #' . $id . ' became roadmap item #' . $roadmapId);
+            }
+        }
+        unset($item);
+
+        return $data;
+    });
+
+    return $done;
 }

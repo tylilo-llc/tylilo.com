@@ -3325,6 +3325,9 @@ html.signal.admin .roadmap-delete form button.roadmap-danger {
 .roadmap-history-when { white-space: nowrap; }
 .roadmap-form-card .form-status ul { margin: 4px 0 0; padding-left: 1.25rem; }
 .roadmap-form-card .form-status a { color: inherit; font-weight: 700; }
+.roadmap-from-feedback { margin: 0 0 16px; padding: 10px 14px; border-left: 4px solid var(--line, #5C6B80); border-radius: 4px; overflow-wrap: anywhere; }
+.roadmap-from-feedback p { margin: 0; }
+.roadmap-from-feedback p + p { margin-top: 6px; }
 @media (max-width: 560px) {
   .roadmap-form .row { grid-template-columns: 1fr; }
   .roadmap-archive { margin-left: 0; }

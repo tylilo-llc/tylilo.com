@@ -72,6 +72,10 @@ if ($viewId > 0) {
         tylilo_client_feedback_mark_read($userId, $viewId, true);
     }
     $html .= '<p><a href="/admin/client-feedback.php">← All client feedback</a></p>';
+    $roadmapId = (int) $row['roadmap_id'];
+    if ($roadmapId > 0 && (int) ($_GET['roadmap'] ?? 0) === $roadmapId) {
+        $html .= '<div class="form-status success" role="status"><p>Added to the roadmap as <a href="/admin/roadmap.php?id=' . $roadmapId . '">#' . $roadmapId . '</a>.</p></div>';
+    }
     $html .= '<article class="card client-feedback-item">';
     $html .= '<p class="client-feedback-from"><span class="client-pill">From a client</span> ' . tylilo_e($from($row)) . '</p>';
     $html .= '<h2>' . tylilo_e($types[$row['type']] ?? 'Comment') . ' · ' . tylilo_e(tylilo_client_feedback_page_label($row['page'])) . '</h2>';
@@ -82,6 +86,9 @@ if ($viewId > 0) {
     $html .= '<dt>Page</dt><dd>' . ($row['page'] !== 'general' && $row['page'] !== '/client/' ? '<a href="' . tylilo_e($row['page']) . '">' . tylilo_e(tylilo_client_feedback_page_label($row['page'])) . '</a>' : tylilo_e(tylilo_client_feedback_page_label($row['page']))) . '</dd>';
     $html .= '<dt>Sent</dt><dd>' . tylilo_e(tylilo_client_when($row['created_at'])) . ($row['updated_at'] > $row['created_at'] ? ' (edited ' . tylilo_e(tylilo_client_when($row['updated_at'])) . ')' : '') . '</dd>';
     $html .= '<dt>Status</dt><dd>' . ($row['resolved'] === 1 ? 'Done' : 'Open') . '</dd>';
+    if ($roadmapId > 0) {
+        $html .= '<dt>Roadmap</dt><dd><a href="/admin/roadmap.php?id=' . $roadmapId . '">On roadmap #' . $roadmapId . '</a>' . ($row['roadmap_title'] !== '' ? ': ' . tylilo_e($row['roadmap_title']) : '') . ($row['roadmap_at'] > 0 ? ' <span class="muted">(added ' . tylilo_e(tylilo_client_when($row['roadmap_at'])) . ($row['roadmap_by'] !== '' ? ' by ' . tylilo_e($row['roadmap_by']) : '') . ')</span>' : '') . '</dd>';
+    }
     $html .= '</dl>';
     $html .= '<h3>Feedback</h3><p class="client-feedback-text">' . tylilo_client_feedback_text_html($row['text']) . '</p>';
     $files = tylilo_client_feedback_files_html($row, '/admin/client-feedback-file.php');
@@ -89,12 +96,15 @@ if ($viewId > 0) {
         $html .= '<h3>Attachments</h3>' . $files;
     }
     $html .= '<div class="client-login-actions">';
+    if ($roadmapId === 0 && tylilo_admin_can($me, 'roadmap')) {
+        $html .= '<a class="btn send" href="/admin/roadmap.php?new=1&amp;from_feedback=' . $viewId . '#roadmap-form-title">Make a roadmap item</a>';
+    }
     $html .= '<form method="post" action="/admin/client-feedback.php"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . $viewId . '"><input type="hidden" name="action" value="' . ($row['resolved'] === 1 ? 'reopen' : 'done') . '"><button class="btn send" type="submit">' . ($row['resolved'] === 1 ? 'Reopen' : 'Mark done') . '</button></form>';
     $html .= '<form method="post" action="/admin/client-feedback.php"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . $viewId . '"><input type="hidden" name="action" value="unread"><button class="btn" type="submit">Mark unread</button></form>';
     if ($isOwner) {
         $html .= '<form method="post" action="/admin/client-feedback.php"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . $viewId . '"><input type="hidden" name="action" value="delete"><button class="btn" type="submit">Delete</button></form>';
     }
-    $html .= '</div><p class="muted">The client sees their own feedback and whether it is marked done. They never see other clients’ feedback or anything written in admin.</p></article>';
+    $html .= '</div><p class="muted">' . ($roadmapId === 0 && tylilo_admin_can($me, 'roadmap') ? 'Make a roadmap item opens a new roadmap item filled in from this feedback. Nothing is added to the roadmap until you save it, and attachments stay here, linked from its notes. ' : '') . 'The client sees their own feedback and whether it is marked done. They never see other clients’ feedback or anything written in admin.</p></article>';
     tylilo_admin_layout('Client feedback', $html);
     exit;
 }
@@ -145,7 +155,7 @@ if ($shown === []) {
         $title = ($types[$row['type']] ?? 'Comment') . ' · ' . tylilo_client_feedback_page_label($row['page']);
         $snippet = mb_strlen($row['text']) > 160 ? mb_substr($row['text'], 0, 157) . '…' : $row['text'];
         $html .= '<li class="card client-feedback-row' . ($isNew ? ' is-unread' : '') . '">';
-        $html .= '<p class="client-feedback-meta">' . ($isNew ? '<span class="client-new" aria-hidden="true">New</span> ' : '') . '<span class="client-pill">From a client</span> ' . tylilo_e($from($row)) . ' · ' . tylilo_e(tylilo_client_when($row['created_at'])) . ($row['resolved'] === 1 ? ' · Done' : '') . '</p>';
+        $html .= '<p class="client-feedback-meta">' . ($isNew ? '<span class="client-new" aria-hidden="true">New</span> ' : '') . '<span class="client-pill">From a client</span> ' . tylilo_e($from($row)) . ' · ' . tylilo_e(tylilo_client_when($row['created_at'])) . ($row['resolved'] === 1 ? ' · Done' : '') . ((int) $row['roadmap_id'] > 0 ? ' · On roadmap #' . (int) $row['roadmap_id'] : '') . '</p>';
         $html .= '<h2><a href="/admin/client-feedback.php?id=' . $row['id'] . '">' . ($isNew ? '<span class="visually-hidden">Unread: </span>' : '') . tylilo_e($title) . '</a></h2>';
         $html .= '<p>' . tylilo_e($snippet) . '</p>';
         $html .= '</li>';

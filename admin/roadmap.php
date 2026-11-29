@@ -135,6 +135,17 @@ $log = static function (string $action, string $detail) use ($me): void {
 $errors = [];
 $formValues = null;
 $formId = 0;
+
+// A new item started from client feedback (Clients permission). The form is
+// only prefilled; nothing reaches the roadmap until the item is saved.
+$fromFeedback = null;
+if (tylilo_admin_can($me, 'clients')) {
+    $fromFeedbackId = (int) (is_string($_POST['from_feedback'] ?? null) ? $_POST['from_feedback'] : (is_string($_GET['from_feedback'] ?? null) ? $_GET['from_feedback'] : 0));
+    if ($fromFeedbackId > 0) {
+        require_once dirname(__DIR__) . '/includes/client-feedback.php';
+        $fromFeedback = tylilo_client_feedback_get($fromFeedbackId);
+    }
+}
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $postFilters = tylilo_roadmap_page_filters($_POST, $data['areas']);
     if (!tylilo_admin_csrf_ok(tylilo_admin_field('csrf'))) {
@@ -166,9 +177,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     exit;
                 }
             } else {
+                if ($fromFeedback !== null) {
+                    $input['notes'] = tylilo_client_feedback_keep_source($input['notes'], $fromFeedback);
+                }
                 [$item, $errors] = tylilo_roadmap_create($input, $myName);
                 if ($item !== null) {
                     $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . $statuses[$item['status']] . ')');
+                    if ($fromFeedback !== null) {
+                        tylilo_client_feedback_set_roadmap((int) $fromFeedback['id'], (int) $item['id'], (string) $item['title'], $myName);
+                        $log('client-feedback-roadmap', 'Client feedback #' . (int) $fromFeedback['id'] . ' became roadmap item #' . (int) $item['id']);
+                        header('Location: /admin/client-feedback.php?id=' . (int) $fromFeedback['id'] . '&roadmap=' . (int) $item['id'], true, 303);
+                        exit;
+                    }
                     tylilo_roadmap_flash('Added “' . $item['title'] . '”.');
                     header('Location: ' . tylilo_roadmap_page_url($postFilters), true, 303);
                     exit;
@@ -309,6 +329,9 @@ foreach ($data['items'] as $item) {
     $byId[(int) $item['id']] = $item;
 }
 $editId = $formId > 0 ? $formId : (isset($_GET['id']) ? (int) $_GET['id'] : 0);
+if ($formValues === null && $fromFeedback !== null && isset($_GET['new']) && $editId === 0) {
+    $formValues = tylilo_client_feedback_roadmap_prefill($fromFeedback, $data['areas']);
+}
 $showForm = $formValues !== null || isset($_GET['new']) || ($editId > 0 && isset($byId[$editId]));
 $editing = $editId > 0 ? ($byId[$editId] ?? null) : null;
 $filterFields = static function (array $filters): string {
@@ -352,6 +375,21 @@ if ($showForm) {
     $html .= '<p class="roadmap-back"><a href="' . tylilo_e(tylilo_roadmap_page_url($filters)) . '">Back to the roadmap</a></p>';
     $html .= '<section class="card roadmap-form-card" aria-labelledby="roadmap-form-title">';
     $html .= '<h2 id="roadmap-form-title">' . ($isEdit ? 'Edit item' : 'New item') . '</h2>';
+    if (!$isEdit && $fromFeedback !== null) {
+        $html .= '<div class="roadmap-from-feedback"><p><strong>Filled in from <a href="/admin/client-feedback.php?id=' . (int) $fromFeedback['id'] . '">client feedback #' . (int) $fromFeedback['id'] . '</a>.</strong> Nothing is on the roadmap yet. Finish the details, then choose Add item to make it official.</p>';
+        if ((int) $fromFeedback['roadmap_id'] > 0) {
+            $html .= '<p>This feedback is already on the roadmap as <a href="/admin/roadmap.php?id=' . (int) $fromFeedback['roadmap_id'] . '">#' . (int) $fromFeedback['roadmap_id'] . '</a>. Adding this makes a second item.</p>';
+        }
+        $html .= '</div>';
+    } elseif ($isEdit && tylilo_admin_can($me, 'clients')) {
+        $sourceId = 0;
+        if (preg_match('#/admin/client-feedback\.php\?id=(\d+)#', (string) $editing['notes'], $sourceMatch) === 1) {
+            $sourceId = (int) $sourceMatch[1];
+        }
+        if ($sourceId > 0) {
+            $html .= '<p class="roadmap-from-feedback">Came from <a href="/admin/client-feedback.php?id=' . $sourceId . '">client feedback #' . $sourceId . '</a>.</p>';
+        }
+    }
     $fieldErrors = array_diff_key($errors, ['form' => 1, 'conflict' => 1, 'id' => 1, 'confirm' => 1]);
     if ($fieldErrors !== []) {
         $html .= '<div class="form-status error" role="alert"><p>Fix ' . (count($fieldErrors) === 1 ? 'this field' : 'these fields') . ':</p><ul>';
@@ -363,6 +401,9 @@ if ($showForm) {
     $html .= '<form method="post" action="/admin/roadmap.php" class="roadmap-form" novalidate>';
     $html .= tylilo_roadmap_hidden('csrf', $csrf) . tylilo_roadmap_hidden('action', 'save') . tylilo_roadmap_hidden('id', (string) ($isEdit ? (int) $editing['id'] : 0));
     $html .= tylilo_roadmap_hidden('updated_at', (string) ($isEdit ? (int) $editing['updated_at'] : 0)) . $filterFields($filters);
+    if (!$isEdit && $fromFeedback !== null) {
+        $html .= tylilo_roadmap_hidden('from_feedback', (string) (int) $fromFeedback['id']);
+    }
     [$attr, $err] = $fieldError('title');
     $html .= '<div><label for="rm-title">Title</label><input id="rm-title" name="title" required maxlength="' . TYLILO_ROADMAP_TITLE_MAX . '" autocomplete="off" value="' . tylilo_e($value('title')) . '"' . $attr . '>' . $err . '</div>';
     $areaOptions = [];
