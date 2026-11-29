@@ -101,6 +101,31 @@ function tylilo_roadmap_select(string $id, string $name, array $options, string 
     return $html . '</select>';
 }
 
+// On the preview this page shows the live roadmap from tylilo.com. If it
+// cannot be reached, say so; never fall back to local data.
+set_exception_handler(static function (Throwable $error) use ($me): void {
+    if (!$error instanceof TyliloRoadmapRemoteError) {
+        error_log('Roadmap page error: ' . $error->getMessage());
+        if (!headers_sent()) {
+            http_response_code(500);
+        }
+        echo 'The roadmap is not available right now.';
+
+        return;
+    }
+    $message = $error->uncertain
+        ? 'tylilo.com did not confirm the change, so it may or may not have been saved. Reload the roadmap to check before trying again.'
+        : 'The live roadmap on tylilo.com could not be reached, so nothing is shown and nothing was saved. Try again in a minute.';
+    if (tylilo_roadmap_wants_json()) {
+        tylilo_roadmap_json(502, ['ok' => false, 'error' => $message, 'uncertain' => $error->uncertain]);
+    }
+    http_response_code(502);
+    $html = '<div class="form-status error roadmap-remote-error" role="alert"><p><strong>The live roadmap is unavailable.</strong> ' . tylilo_e($message) . '</p>'
+        . '<p><a href="/admin/roadmap.php">Reload the roadmap</a></p></div>';
+    tylilo_admin_layout('Roadmap', $html);
+});
+
+$isRemote = tylilo_roadmap_is_remote();
 $data = tylilo_roadmap_with();
 $filters = tylilo_roadmap_page_filters($_GET, $data['areas']);
 $log = static function (string $action, string $detail) use ($me): void {
@@ -214,7 +239,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $errors['confirm'] = 'Tick the box to confirm the delete.';
                 $formId = $id;
             } else {
-                $deleted = tylilo_roadmap_delete($id);
+                $deleted = tylilo_roadmap_delete($id, $myName);
                 if ($deleted !== null) {
                     $log('roadmap-delete', '#' . $id . ' ' . $deleted['title']);
                     tylilo_roadmap_flash('Deleted “' . $deleted['title'] . '”.');
@@ -230,13 +255,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($list === []) {
                 $errors['areas'] = 'Keep at least one area.';
             } else {
-                $saved = tylilo_roadmap_set_areas($list);
+                $saved = tylilo_roadmap_set_areas($list, $myName);
                 $log('roadmap-areas', 'Areas: ' . implode(', ', $saved));
                 tylilo_roadmap_flash('Saved the area list.');
                 header('Location: ' . tylilo_roadmap_page_url($postFilters), true, 303);
                 exit;
             }
-        } elseif ($action === 'import' && $isOwner) {
+        } elseif ($action === 'import' && $isOwner && !$isRemote) {
             $added = 0;
             tylilo_roadmap_with(static function (array $d) use ($myName, &$added): array {
                 if ($d['seeded']) {
@@ -414,6 +439,9 @@ foreach ($data['items'] as $item) {
 }
 $html .= '<section class="card roadmap-overview" aria-labelledby="roadmap-overview-title">';
 $html .= '<div class="roadmap-overview-head"><h2 id="roadmap-overview-title">Overview</h2><a class="btn btn-primary roadmap-add" href="' . tylilo_e(tylilo_roadmap_page_url($filters, ['new' => '1'])) . '">Add item</a></div>';
+if ($isRemote) {
+    $html .= '<p class="roadmap-live-source"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="4" fill="currentColor"/></svg> This is the live roadmap from tylilo.com. Changes here save there.</p>';
+}
 $html .= '<p class="muted">Shared planning for Ryan, the team, and the assistant. Everyone with roadmap access can read and edit every item.</p>';
 $html .= '<ul class="roadmap-counts">';
 foreach ($statuses as $key => $label) {
@@ -424,7 +452,7 @@ $html .= '<li><a href="' . tylilo_e(tylilo_roadmap_page_url(['view' => 'archived
 $readyCount = count(array_filter($data['items'], static fn (array $i): bool => !empty($i['ready']) && empty($i['archived'])));
 $html .= '<li class="roadmap-count-ready"><a href="' . tylilo_e(tylilo_roadmap_page_url(['view' => 'all', 'status' => '', 'area' => '', 'sort' => 'rank', 'ready' => '1'])) . '"><span class="roadmap-count-num">' . $readyCount . '</span> <span class="roadmap-count-label">Ready to do next</span></a></li>';
 $html .= '</ul>';
-if ($isOwner && !$data['seeded'] && $data['items'] === []) {
+if ($isOwner && !$isRemote && !$data['seeded'] && $data['items'] === []) {
     $html .= '<form method="post" action="/admin/roadmap.php" class="roadmap-import">' . tylilo_roadmap_hidden('csrf', $csrf) . tylilo_roadmap_hidden('action', 'import') . $filterFields($filters);
     $html .= '<p>The roadmap is empty. Add the current planning list (launch checks, SEO, DMARC, and the rest) to start.</p><button type="submit">Add the starter items</button></form>';
 }

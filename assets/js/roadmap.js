@@ -13,6 +13,20 @@
   var csrf = csrfInput ? csrfInput.value : '';
   document.documentElement.classList.add('roadmap-js');
 
+  function showError(text) {
+    var box = document.querySelector('.roadmap-live');
+    if (!box) {
+      return;
+    }
+    box.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.className = 'form-status error';
+    var p = document.createElement('p');
+    p.textContent = text;
+    wrap.appendChild(p);
+    box.appendChild(wrap);
+  }
+
   function announce(text) {
     if (!live) {
       return;
@@ -72,7 +86,7 @@
       announce('Moved ' + titleOf(row) + ' to position ' + position + ' of ' + ids.length + '. Order saved.');
       if (done) { done(true); }
     }).catch(function (err) {
-      announce('The new order was not saved. ' + err.message + ' Reload the page to see the saved order.');
+      showError('The new order was not saved. ' + err.message + ' Reload the page to see the saved order.');
       if (done) { done(false); }
     }).then(function () {
       list.removeAttribute('aria-busy');
@@ -94,7 +108,7 @@
       announce(data.ready ? titleOf(row) + ' is marked ready to do next.' : 'Ready cleared for ' + titleOf(row) + '.');
     }).catch(function (err) {
       box.checked = !wanted;
-      announce('Not saved. ' + err.message);
+      showError('Not saved. ' + err.message);
     });
   });
 
