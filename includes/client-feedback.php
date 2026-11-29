@@ -128,6 +128,7 @@ function tylilo_client_feedback_row(array $item): array
         'created_at' => (int) ($item['created_at'] ?? 0),
         'updated_at' => (int) ($item['updated_at'] ?? 0),
         'resolved' => (int) ($item['resolved'] ?? 0),
+        'resolved_at' => (int) ($item['resolved_at'] ?? 0),
         'read_by' => is_array($item['read_by'] ?? null) ? $item['read_by'] : [],
         'roadmap_id' => (int) ($item['roadmap_id'] ?? 0),
         'roadmap_title' => (string) ($item['roadmap_title'] ?? ''),
@@ -399,6 +400,7 @@ function tylilo_client_feedback_set_resolved(int $id, bool $resolved): bool
         foreach ($data['feedback'] as &$item) {
             if ((int) ($item['id'] ?? 0) === $id) {
                 $item['resolved'] = $resolved ? 1 : 0;
+                $item['resolved_at'] = $resolved ? time() : 0;
                 $done = true;
             }
         }

@@ -89,6 +89,17 @@ if (isset($_GET['new']) || $editId > 0) {
         }
         $values = ['title' => $u['title'], 'items' => implode("\n", $u['items']), 'significant' => $u['significant'], 'published' => $u['published']];
     }
+    $fillNote = '';
+    if ($editId === 0 && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        $fill = tylilo_client_update_autofill();
+        $sinceText = $fill['since'] > 0 ? 'since the last update email (' . tylilo_client_when($fill['since']) . ')' : 'so far (no update email has been sent yet)';
+        if ($fill['items'] !== []) {
+            $values['items'] = implode("\n", $fill['items']);
+            $fillNote = 'Filled from changes ' . $sinceText . '. Edit, remove, or add lines before you save.';
+        } else {
+            $fillNote = 'No changes were found ' . $sinceText . '. Add the changes yourself.';
+        }
+    }
     $attrs = static fn (string $f, string $hint = ''): string => tylilo_client_field_attrs($errors, $f, $hint);
     $html .= '<p><a href="/admin/client-updates.php">← All client updates</a></p>';
     $html .= '<section class="card" aria-labelledby="cu-form-title"><h2 id="cu-form-title">' . ($editId > 0 ? 'Edit update' : 'New update') . '</h2>';
@@ -98,7 +109,10 @@ if (isset($_GET['new']) || $editId > 0) {
     $html .= '<form class="client-admin-form" method="post" action="/admin/client-updates.php' . ($editId > 0 ? '?edit=' . $editId : '?new=1') . '" novalidate>' . $hidden('save', $editId);
     $html .= '<label for="cu-title">Title</label><input id="cu-title" name="title" maxlength="' . TYLILO_CLIENT_UPDATE_TITLE_MAX . '" required autocomplete="off" value="' . tylilo_e((string) $values['title']) . '"' . $attrs('title') . '>' . tylilo_client_field_error($errors, 'title');
     $html .= '<label for="cu-items">Changes</label><p class="field-hint" id="cu-items-hint">One change per line, written for the client. These become the changelog.</p>';
-    $html .= '<textarea id="cu-items" name="items" rows="7" required' . $attrs('items', 'cu-items-hint') . '>' . tylilo_e((string) $values['items']) . '</textarea>' . tylilo_client_field_error($errors, 'items');
+    if ($fillNote !== '') {
+        $html .= '<p class="field-hint client-updates-fill" id="cu-items-fill">' . tylilo_e($fillNote) . '</p>';
+    }
+    $html .= '<textarea id="cu-items" name="items" rows="' . max(7, min(16, substr_count((string) $values['items'], "\n") + 2)) . '" required' . $attrs('items', $fillNote !== '' ? 'cu-items-hint cu-items-fill' : 'cu-items-hint') . '>' . tylilo_e((string) $values['items']) . '</textarea>' . tylilo_client_field_error($errors, 'items');
     $html .= '<div class="client-check"><label><input type="checkbox" name="significant" value="1" aria-describedby="cu-sig-hint"' . ((int) $values['significant'] === 1 ? ' checked' : '') . '> <span class="client-check-text">Significant change</span></label></div>';
     $html .= '<p class="field-hint" id="cu-sig-hint">Only significant updates can be emailed to clients. Small changes still show on What’s new.</p>';
     $html .= '<div class="client-check"><label><input type="checkbox" name="published" value="1"' . ((int) $values['published'] === 1 ? ' checked' : '') . '> <span class="client-check-text">Show on the client What’s new page</span></label></div>';
