@@ -1311,7 +1311,7 @@ function tylilo_client_safe_next(string $next): string
         return '/client/';
     }
     $path = (string) parse_url($next, PHP_URL_PATH);
-    if ($path === '' || preg_match('#^/(admin|api)(/|$)#i', $path) === 1 || str_contains($path, '..')) {
+    if ($path === '' || preg_match('#^/(admin|api|arcade|beta)([/.]|$)#i', $path) === 1 || str_contains($path, '..')) {
         return '/client/';
     }
 
