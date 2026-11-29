@@ -171,8 +171,11 @@ check(count($fresh['items']) === count($starter) && $fresh['seeded'] === true, '
 $previewDir = $dir . '/tylilo-preview-data';
 mkdir($previewDir, 0700, true);
 $code = '$_SERVER["HTTP_HOST"]="preview.tylilo.com"; $_SERVER["SCRIPT_FILENAME"]="x"; putenv("TYLILO_DATA_DIR=' . $previewDir . '"); require "' . $root . '/includes/bootstrap.php"; require "' . $root . '/includes/roadmap.php"; $d = tylilo_roadmap_with(); echo count($d["items"]), "|", tylilo_roadmap_path();';
-$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
-check(str_starts_with($out, count($starter) . '|') && str_contains($out, 'tylilo-preview-data/roadmap.json'), 'the preview seeds the starter items into preview-only storage');
+$out = (string) shell_exec('env TYLILO_ROADMAP_REMOTE=off ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
+check(str_starts_with($out, count($starter) . '|') && str_contains($out, 'tylilo-preview-data/roadmap.json'), 'with the live roadmap switched off, the preview seeds the starter items into preview-only storage');
+$code2 = '$_SERVER["HTTP_HOST"]="preview.tylilo.com"; $_SERVER["SCRIPT_FILENAME"]="x"; putenv("TYLILO_DATA_DIR=' . $previewDir . '"); require "' . $root . '/includes/bootstrap.php"; require "' . $root . '/includes/roadmap.php"; echo tylilo_roadmap_remote_url();';
+$out2 = (string) shell_exec('env -u TYLILO_ROADMAP_REMOTE ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code2) . ' 2>&1');
+check(trim($out2) === 'https://tylilo.com/api/roadmap.php', 'the preview uses the live roadmap on tylilo.com');
 
 // Permissions, menu, and dashboard.
 $catalog = tylilo_admin_permission_catalog();
@@ -189,7 +192,7 @@ check(empty($migrated['users'][0]['permissions']['roadmap']), 'existing members 
 // Endpoint and deploy wiring.
 $api = (string) file_get_contents($root . '/api/roadmap.php');
 check(str_contains($api, "X-Robots-Tag: noindex, nofollow") && str_contains($api, 'Cache-Control: no-store'), 'the API sends noindex and no-store');
-check(str_contains($api, 'tylilo_admin_log(0, TYLILO_ROADMAP_ASSISTANT'), 'API changes go to the Activity log as the assistant');
+check(str_contains($api, 'string $by = TYLILO_ROADMAP_ASSISTANT') && str_contains($api, 'tylilo_admin_log(0, $by'), 'API changes go to the Activity log as the assistant, or as the preview user');
 foreach (['deploy.yml', 'deploy-preview.yml'] as $file) {
     $yml = (string) file_get_contents($root . '/.github/workflows/' . $file);
     check(str_contains($yml, 'ROADMAP_API_TOKEN: ${{ secrets.ROADMAP_API_TOKEN }}') && str_contains($yml, 'roadmap-api.php'), $file . ' writes ROADMAP_API_TOKEN into private storage');

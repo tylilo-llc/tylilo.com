@@ -70,7 +70,7 @@ check(str_contains($ownerPage, 'action="/admin/logout.php"'), 'log out still pos
 check(str_contains($ownerPage, 'name="csrf"'), 'log out still sends the CSRF token');
 check(str_contains($ownerPage, '>Log out</button>'), 'log out keeps its label');
 
-$labels = ['Consulting', 'Software', 'Arcade', 'Site'];
+$labels = ['Consulting', 'Site', 'Software', 'Arcade'];
 $cursor = 0;
 $orderOk = true;
 foreach ($labels as $label) {
@@ -81,9 +81,15 @@ foreach ($labels as $label) {
     }
     $cursor = $at + 1;
 }
-check($orderOk, 'group headings stay in order');
+check($orderOk, 'group headings run Consulting, Site, Software, Arcade');
+$siteAt = strpos($ownerPage, 'data-group="site"');
+$softwareAt = strpos($ownerPage, 'data-group="software"');
+$arcadeAt = strpos($ownerPage, 'data-group="arcade"');
+check(is_int($siteAt) && is_int($softwareAt) && is_int($arcadeAt) && $softwareAt > $siteAt && preg_match('/data-group="[a-z]+"/', substr($ownerPage, $siteAt + 1, $softwareAt - $siteAt - 1)) === 0, 'Software sits directly below Site');
+check(is_int($arcadeAt) && preg_match_all('/data-group="(consulting|site|software)"/', substr($ownerPage, $arcadeAt)) === 0, 'Arcade is the last group');
+check(strpos($ownerPage, '>Log out</button>') > strpos($ownerPage, 'href="/admin/feedback.php"'), 'Log out ends the menu, after Arcade');
 
-$links = ['Home', 'Inquiries', 'Contacts', 'Games', 'Alpha/Beta', 'Scores', 'Feedback', 'Users', 'Activity', 'Ideas', 'Notes', 'To-dos', 'Settings', 'Log out'];
+$links = ['Home', 'Inquiries', 'Contacts', 'Roadmap', 'Users', 'Activity', 'Ideas', 'Notes', 'To-dos', 'Settings', 'Coming later', 'Games', 'Alpha/Beta', 'Scores', 'Feedback', 'Log out'];
 $cursor = strpos($ownerPage, 'id="admin-menu-panel"');
 $linkOrder = is_int($cursor);
 foreach ($links as $label) {

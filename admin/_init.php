@@ -18,8 +18,9 @@ function tylilo_admin_here(string $href, string $path): bool
 
 /**
  * Admin navigation groups for the current person.
- * Empty groups are omitted, except Software, which the owner sees
- * with a coming-later note until those tools exist.
+ * Order: Home, Consulting, Site, Software, Arcade. Empty groups are
+ * omitted, except Software, which the owner sees with a coming-later note
+ * until those tools exist. Log out follows the last group (see the menu HTML).
  *
  * @param array<string, mixed> $user
  * @return list<array{id: string, label: string, links: list<array{0: string, 1: string, 2?: string}>, logout: bool}>
@@ -41,6 +42,25 @@ function tylilo_admin_menu_groups(array $user): array
         $groups[] = ['id' => 'consulting', 'label' => 'Consulting', 'links' => $consulting, 'logout' => false];
     }
 
+    $site = [];
+    if (tylilo_admin_can($user, 'roadmap')) {
+        $site[] = ['/admin/roadmap.php', 'Roadmap'];
+    }
+    if (tylilo_admin_is_owner($user)) {
+        $site[] = ['/admin/users.php', 'Users'];
+        $site[] = ['/admin/activity.php', 'Activity'];
+    }
+    if (tylilo_admin_can($user, 'ideas')) {
+        $site[] = ['/admin/ideas.php', 'Ideas'];
+    }
+    if (tylilo_admin_can($user, 'notes')) {
+        $site[] = ['/admin/notes.php', 'Notes'];
+        $site[] = ['/admin/todos.php', 'To-dos'];
+    }
+    $site[] = ['/admin/settings.php', 'Settings'];
+    $groups[] = ['id' => 'site', 'label' => 'Site', 'links' => $site, 'logout' => false];
+
+    // Software sits directly below Site, and Arcade is last.
     if (tylilo_admin_is_owner($user)) {
         $groups[] = ['id' => 'software', 'label' => 'Software', 'links' => [['', 'Coming later', 'note']], 'logout' => false];
     }
@@ -61,24 +81,6 @@ function tylilo_admin_menu_groups(array $user): array
     if ($arcade !== []) {
         $groups[] = ['id' => 'arcade', 'label' => 'Arcade', 'links' => $arcade, 'logout' => false];
     }
-
-    $site = [];
-    if (tylilo_admin_can($user, 'roadmap')) {
-        $site[] = ['/admin/roadmap.php', 'Roadmap'];
-    }
-    if (tylilo_admin_is_owner($user)) {
-        $site[] = ['/admin/users.php', 'Users'];
-        $site[] = ['/admin/activity.php', 'Activity'];
-    }
-    if (tylilo_admin_can($user, 'ideas')) {
-        $site[] = ['/admin/ideas.php', 'Ideas'];
-    }
-    if (tylilo_admin_can($user, 'notes')) {
-        $site[] = ['/admin/notes.php', 'Notes'];
-        $site[] = ['/admin/todos.php', 'To-dos'];
-    }
-    $site[] = ['/admin/settings.php', 'Settings'];
-    $groups[] = ['id' => 'site', 'label' => 'Site', 'links' => $site, 'logout' => true];
 
     return $groups;
 }
@@ -144,11 +146,10 @@ function tylilo_admin_menu_html(array $user, string $path): string
             }
             $html .= '<a href="' . tylilo_e($href) . '"' . ($here ? ' aria-current="page"' : '') . $aria . '>' . tylilo_e($label) . tylilo_admin_unread_badge($unread, $label) . '</a>';
         }
-        if ($group['logout'] === true) {
-            $html .= '<form method="post" action="/admin/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_admin_csrf()) . '"><button type="submit">Log out</button></form>';
-        }
         $html .= '</div>';
     }
+    // Log out ends the menu, after the last group.
+    $html .= '<div class="admin-menu-group" data-group="account"><form method="post" action="/admin/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_admin_csrf()) . '"><button type="submit">Log out</button></form></div>';
 
     return $html;
 }
@@ -296,9 +297,9 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
                     }
                 }
             } catch (Throwable $e) {
-                $active = 0;
+                $active = -1;
             }
-            $body .= '<p>' . ($active === 0 ? 'No active roadmap items' : ($active === 1 ? '1 active roadmap item' : $active . ' active roadmap items')) . ($waiting > 0 ? ', ' . $waiting . ' waiting on Ryan' : '') . '.</p>';
+            $body .= $active < 0 ? '<p>The live roadmap could not be loaded right now.</p>' : '<p>' . ($active === 0 ? 'No active roadmap items' : ($active === 1 ? '1 active roadmap item' : $active . ' active roadmap items')) . ($waiting > 0 ? ', ' . $waiting . ' waiting on Ryan' : '') . '.</p>';
             $actions[] = ['/admin/roadmap.php', 'Open roadmap'];
         }
         if (tylilo_admin_can($user, 'ideas')) {

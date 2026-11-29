@@ -3486,3 +3486,14 @@ html.signal.admin .roadmap-row-actions button.roadmap-ready-save {
 @media (prefers-reduced-motion: no-preference) {
   .roadmap-row { transition: background-color 0.15s ease; }
 }
+
+/* Roadmap: the preview shows the live list from tylilo.com. */
+.roadmap-live-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--ok);
+}
+.roadmap-live-source svg { flex: none; }
