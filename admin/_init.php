@@ -29,6 +29,9 @@ function tylilo_admin_menu_html(array $user, string $path): string
     ];
 
     $workspace = [];
+    if (tylilo_admin_can($user, 'roadmap')) {
+        $workspace[] = ['/admin/roadmap.php', 'Roadmap'];
+    }
     if (tylilo_admin_can($user, 'notes')) {
         $workspace[] = ['/admin/notes.php', 'Notes'];
         $workspace[] = ['/admin/todos.php', 'To-dos'];
