@@ -175,6 +175,64 @@ jobs:
           rm -rf "$work"
           echo "The setup code was not printed."
 
+      - name: Upload the roadmap API token
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          ROADMAP_API_TOKEN: ${{ secrets.ROADMAP_API_TOKEN }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ steps.ftp.outputs.dir }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [ -z "${ROADMAP_API_TOKEN}" ]; then
+            echo "ROADMAP_API_TOKEN is not set."
+            echo "The roadmap API refuses every request until that repository secret exists."
+            echo "The token was not printed."
+            exit 0
+          fi
+          if [ "${#ROADMAP_API_TOKEN}" -lt 32 ]; then
+            echo "ROADMAP_API_TOKEN is shorter than 32 characters. The API treats it as unset."
+          fi
+          umask 077
+          work=$(mktemp -d)
+          php -r 'file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export(getenv("ROADMAP_API_TOKEN"), true).";\n");' "$work/roadmap-api.php"
+          upload() {
+            local dest="$1"
+            curl --silent --show-error --ftp-ssl --ssl-reqd --ftp-pasv --ftp-create-dirs \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+              -T "$work/roadmap-api.php" \
+              "ftp://${FTP_SERVER}/${dest}"
+          }
+          web="${FTP_SERVER_DIR%/}"
+          parent=$(dirname "$web")
+          if [ "$parent" = "." ] || [ "$parent" = "/" ]; then
+            sibling="tylilo-data/roadmap-api.php"
+          else
+            sibling="${parent}/tylilo-data/roadmap-api.php"
+          fi
+          dests=(
+            "$sibling"
+            "${FTP_SERVER_DIR}tylilo-data/roadmap-api.php"
+            "${FTP_SERVER_DIR}data/roadmap-api.php"
+          )
+          stored=0
+          for dest in "${dests[@]}"; do
+            if upload "$dest"; then
+              echo "Stored the roadmap API token at ${dest}."
+              stored=$((stored + 1))
+            else
+              echo "Could not store the roadmap API token at ${dest}."
+            fi
+          done
+          rm -rf "$work"
+          if [ "$stored" -eq 0 ]; then
+            echo "The roadmap API token was not stored. The API will keep refusing requests."
+            exit 1
+          fi
+          echo "The token was not printed."
+
       - name: Upload beta games to private storage
         if: steps.ftp.outputs.ready == 'true'
         env:
