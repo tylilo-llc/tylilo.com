@@ -28,6 +28,26 @@ function tylilo_is_preview(): bool
     return $host === 'preview.tylilo.com';
 }
 
+/**
+ * Which preview Basic auth login made this request: "ryan" or "client".
+ * Empty off the preview or when the server does not pass the user on.
+ * Only for labeling (for example inquiries); never used to grant access.
+ */
+function tylilo_preview_login(): string
+{
+    if (!tylilo_is_preview()) {
+        return '';
+    }
+    foreach (['REMOTE_USER', 'REDIRECT_REMOTE_USER', 'PHP_AUTH_USER'] as $key) {
+        $user = $_SERVER[$key] ?? '';
+        if (is_string($user) && in_array($user, ['ryan', 'client'], true)) {
+            return $user;
+        }
+    }
+
+    return '';
+}
+
 function tylilo_preview_data_dir(): string
 {
     $site = dirname(__DIR__);

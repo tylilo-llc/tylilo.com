@@ -1153,6 +1153,7 @@ function tylilo_inquiry_save(array $answers, array $fit, string $ip, bool $previ
             'fit' => $fit['fit'],
             'fit_reasons' => $fit['reasons'],
             'preview' => $preview,
+            'preview_login' => $preview && function_exists('tylilo_preview_login') ? tylilo_preview_login() : '',
             'mail_visitor' => 'pending',
             'mail_owner' => 'pending',
         ];

@@ -221,7 +221,7 @@ if (is_array($open)) {
     $isUnread = tylilo_inquiry_is_unread($userId, $id);
     $html .= '<article class="card inq-admin-card" id="inquiry-' . $id . '">';
     $html .= '<h2>#' . $id . ' ' . tylilo_e($name !== '' ? $name : 'No name') . ($business !== '' ? ' <span class="muted">· ' . tylilo_e($business) . '</span>' : '') . '</h2>';
-    $html .= '<p class="user-status">' . tylilo_e($when((int) ($open['created_at'] ?? 0))) . ' · Suggested fit: ' . tylilo_e($fit) . (!empty($open['preview']) ? ' · preview' : '') . ($isUnread ? ' · New' : '') . '</p>';
+    $html .= '<p class="user-status">' . tylilo_e($when((int) ($open['created_at'] ?? 0))) . ' · Suggested fit: ' . tylilo_e($fit) . (!empty($open['preview']) ? ' · preview' . (in_array((string) ($open['preview_login'] ?? ''), ['ryan', 'client'], true) ? ' (signed in as ' . $open['preview_login'] . ')' : '') : '') . ($isUnread ? ' · New' : '') . '</p>';
     $html .= '<p><strong>Email:</strong> <a href="mailto:' . tylilo_e($email) . '">' . tylilo_e($email) . '</a></p>';
     if ($canContacts && $email !== '') {
         $html .= '<p><a href="/admin/contacts.php?c=' . tylilo_e(tylilo_contact_id_for_email($email)) . '">View this person&rsquo;s profile</a></p>';
