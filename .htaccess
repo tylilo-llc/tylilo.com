@@ -14,6 +14,12 @@ AddDefaultCharset UTF-8
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Production only: send HTTP and www to https://tylilo.com in one hop.
+  # Leave preview.tylilo.com and other hosts alone.
+  RewriteCond %{HTTP_HOST} ^(www\.)?tylilo\.com$ [NC]
+  RewriteCond %{HTTP_HOST} ^www\. [NC,OR]
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://tylilo.com%{REQUEST_URI} [R=301,L]
   RewriteRule ^includes/ - [F,L]
   RewriteRule ^scripts/ - [F,L]
   RewriteRule ^data/ - [F,L]
@@ -22,22 +28,43 @@ AddDefaultCharset UTF-8
   RewriteRule ^tests/ - [F,L]
   RewriteRule ^config\.php$ - [F,L]
   RewriteRule ^router\.php$ - [F,L]
+  # iOS and crawlers request this at the site root. The file lives under assets.
+  RewriteRule ^apple-touch-icon(-precomposed)?\.png$ /assets/img/apple-touch-icon.png [R=301,L]
+  # Client-requested index files at the site and Arcade roots.
+  RewriteCond %{THE_REQUEST} \s/+index\.html[\s?] [NC]
+  RewriteRule ^index\.html$ / [R=301,L]
+  RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
+  RewriteRule ^index\.php$ / [R=301,L]
+  RewriteCond %{THE_REQUEST} \s/+arcade/index\.html[\s?] [NC]
+  RewriteRule ^arcade/index\.html$ /arcade/ [R=301,L]
+  # Pretty page URLs: send .php and trailing-slash variants to the canonical path.
   RewriteCond %{THE_REQUEST} \s/+accessibility\.php[\s?] [NC]
   RewriteRule ^accessibility\.php$ /accessibility [R=301,L]
-  RewriteRule ^accessibility/?$ accessibility.php [L]
+  RewriteRule ^accessibility/$ /accessibility [R=301,L]
+  RewriteRule ^accessibility$ accessibility.php [L]
   RewriteCond %{THE_REQUEST} \s/+privacy\.php[\s?] [NC]
   RewriteRule ^privacy\.php$ /privacy [R=301,L]
-  RewriteRule ^privacy/?$ privacy.php [L]
+  RewriteRule ^privacy/$ /privacy [R=301,L]
+  RewriteRule ^privacy$ privacy.php [L]
   RewriteCond %{THE_REQUEST} \s/+inquiry\.php[\s?] [NC]
   RewriteRule ^inquiry\.php$ /inquiry [R=301,L]
-  RewriteRule ^inquiry/?$ inquiry.php [L]
+  RewriteRule ^inquiry/$ /inquiry [R=301,L]
+  RewriteRule ^inquiry$ inquiry.php [L]
   RewriteCond %{THE_REQUEST} \s/+terms\.php[\s?] [NC]
   RewriteRule ^terms\.php$ /terms [R=301,L]
-  RewriteRule ^terms/?$ terms.php [L]
+  RewriteRule ^terms/$ /terms [R=301,L]
+  RewriteRule ^terms$ terms.php [L]
   RewriteCond %{THE_REQUEST} \s/+otradio/index\.php[\s?] [NC]
   RewriteRule ^otradio/index\.php$ /otradio/ [R=301,L]
   RewriteCond %{THE_REQUEST} \s/+arcade/index\.php[\s?] [NC]
   RewriteRule ^arcade/index\.php$ /arcade/ [R=301,L]
+  # /contact is a guessable address. The form still posts to contact.php.
+  RewriteRule ^contact/?$ /#contact [R=301,L,NE]
+  # Public game URL is /arcade/<slug>/. The game file itself is not edited.
+  RewriteRule ^arcade/([a-z0-9-]+)/index\.html$ /arcade/$1/ [R=301,L]
+  # Early-game folders are not under /arcade/, so the directory slash rule misses them.
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^arcade/([a-z0-9-]+)$ /arcade/$1/ [R=301,L]
   # Alpha/Beta games are gated by arcade/early.php so Show/Hide applies
   # without a redeploy. Keep this slug list in sync with
   # tylilo_arcade_released_slugs().
