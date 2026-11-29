@@ -145,6 +145,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } elseif ($action === 'login_off' || $action === 'login_on') {
         tylilo_client_set_login($id, $action === 'login_on', $me);
         $back($id, $action === 'login_on' ? 'loginon=1' : 'loginoff=1');
+    } elseif ($action === 'updates_off' || $action === 'updates_on') {
+        require_once dirname(__DIR__) . '/includes/client-updates.php';
+        tylilo_client_set_updates($id, $action === 'updates_on', $me);
+        $back($id, $action === 'updates_on' ? 'updateson=1' : 'updatesoff=1');
     } elseif ($action === 'feedback_off' || $action === 'feedback_on') {
         tylilo_client_set_feedback($id, $action === 'feedback_on', $me);
         $back($id, $action === 'feedback_on' ? 'feedbackon=1' : 'feedbackoff=1');
@@ -173,6 +177,8 @@ $messages = [
     'loginoff' => 'Sign-in is off. Any active client sessions were signed out and open links were cancelled.',
     'deleted' => 'The client, their login, and their history were deleted.',
     'feedbackon' => 'This client can now leave feedback on the site.',
+    'updateson' => 'Update emails are on for this client.',
+    'updatesoff' => 'Update emails are off for this client.',
     'feedbackoff' => 'This client can no longer leave feedback. What they already sent stays in Client feedback, and they can still read it.',
 ];
 foreach ($messages as $flag => $text) {
@@ -408,6 +414,18 @@ if (isset($_GET['id'])) {
     $html .= '<dt>Feedback sent</dt><dd>' . ($sentCount > 0 ? '<a href="/admin/client-feedback.php">' . $sentCount . ($sentCount === 1 ? ' item' : ' items') . '</a>' : 'None yet') . '</dd></dl>';
     $html .= '<p class="muted">When on, the client sees “Comment on this page” at the top of each page and can send, edit, and delete their own feedback. When off, they can only read what they already sent.' . (!tylilo_client_feedback_enabled() ? ' <strong>Client feedback is turned off for everyone right now (master switch), so this setting has no effect.</strong>' : '') . '</p>';
     $html .= '<form method="post" action="/admin/clients.php?id=' . $id . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="' . ($feedbackOn ? 'feedback_off' : 'feedback_on') . '"><input type="hidden" name="id" value="' . $id . '"><button type="submit" class="' . ($feedbackOn ? 'btn' : 'btn send') . '">' . ($feedbackOn ? 'Turn feedback off' : 'Turn feedback on') . '</button></form></div>';
+
+    // Client-area update emails (per client).
+    require_once dirname(__DIR__) . '/includes/client-updates.php';
+    $updatesOn = tylilo_client_updates_allowed($c);
+    $optedOut = $a !== null && (int) ($a['updates_optout'] ?? 0) === 1;
+    $skipWhy = tylilo_client_updates_skip_reason($c, $a);
+    $html .= '<div class="card client-updates-setting"><h2>Update emails</h2>';
+    $html .= '<dl class="inq-admin-answers client-dl"><dt>Email client-area updates</dt><dd>' . ($updatesOn ? 'On' : 'Off') . '</dd>';
+    $html .= '<dt>Client’s own choice</dt><dd>' . ($optedOut ? 'Turned off by the client' : 'Not turned off') . '</dd>';
+    $html .= '<dt>Gets the next update email</dt><dd>' . ($skipWhy === '' ? 'Yes' : 'No (' . tylilo_e($skipWhy) . ')') . '</dd></dl>';
+    $html .= '<p class="muted">Significant <a href="/admin/client-updates.php">client updates</a> are emailed only when you send them. A client who turns the emails off on their What’s new page stays off until they turn them back on.</p>';
+    $html .= '<form method="post" action="/admin/clients.php?id=' . $id . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="' . ($updatesOn ? 'updates_off' : 'updates_on') . '"><input type="hidden" name="id" value="' . $id . '"><button type="submit" class="' . ($updatesOn ? 'btn' : 'btn send') . '">' . ($updatesOn ? 'Turn update emails off' : 'Turn update emails on') . '</button></form></div>';
 
     // History.
     $history = array_values(array_filter(tylilo_clients_read()['history'], static fn (array $h): bool => (int) ($h['client_id'] ?? 0) === $id));

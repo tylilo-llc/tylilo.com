@@ -136,7 +136,8 @@ check($route('/client/') === 'self', 'the gate never serves /client/ itself');
 
 // ---------- HTTP: admin pages, client pages, preview gate ----------
 $port = 20000 + (getmypid() % 20000);
-$cmd = 'exec env TYLILO_TEST_LOGIN=1 TYLILO_CLIENT_MAIL_OFF=1 TYLILO_DATA_DIR=' . escapeshellarg($dir) . ' TYLILO_ADMIN_STORE=json '
+$mailSink = $base0 . '/mail.log';
+$cmd = 'exec env TYLILO_TEST_LOGIN=1 TYLILO_CLIENT_MAIL_OFF=1 TYLILO_SMTP_TEST_SINK=' . escapeshellarg($mailSink) . ' TYLILO_DATA_DIR=' . escapeshellarg($dir) . ' TYLILO_ADMIN_STORE=json '
     . escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($root) . ' ' . escapeshellarg($root . '/tests/client-gate-router.php');
 $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', $base0 . '/server.log', 'w']], $pipes);
 $base = 'http://127.0.0.1:' . $port;
@@ -542,6 +543,75 @@ if ($hostBefore2 === null) {
     $_SERVER['HTTP_HOST'] = $hostBefore2;
 }
 check((int) (tylilo_client_get($liveId)['client']['feedback_on'] ?? -1) === 1, 'existing preview clients without the setting are saved with feedback on');
+// ---------- Client-area updates (roadmap #25) ----------
+require_once $root . '/includes/client-updates.php';
+[$s, $body] = http('GET', '/admin/', $ryanJar, [], $basic);
+check(str_contains($body, 'href="/admin/client-updates.php"'), 'Consulting has Client updates');
+[$s, $body] = http('GET', '/admin/client-updates.php?new=1', $ryanJar, [], $basic);
+check($s === 200 && str_contains($body, 'Saving never emails anyone'), 'the new update form says saving never emails');
+[$s, $body] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => '', 'items' => '', 'significant' => '1', 'published' => '1'], $basic);
+check(str_contains($body, 'Give the update a short title.') && str_contains($body, 'Add at least one change'), 'the update form validates title and changes');
+[$s, , $h] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => 'Feedback and What’s new', 'items' => "- You can comment on any page\n- New What’s new page <b>here</b>\n\n", 'significant' => '1', 'published' => '1'], $basic);
+preg_match('/id=(\d+)/', $h['location'] ?? '', $m);
+$upd = (int) ($m[1] ?? 0);
+$mailBefore = is_file($mailSink) ? (string) file_get_contents($mailSink) : '';
+check($s === 303 && $upd > 0 && tylilo_client_update_get($upd)['items'] === ['You can comment on any page', 'New What’s new page <b>here</b>'] && $mailBefore === '', 'saving an update stores its changelog and emails nobody');
+[$s, $body] = http('GET', '/admin/client-updates.php?id=' . $upd, $ryanJar, [], $basic);
+check(str_contains($body, 'Email preview') && str_contains($body, '[Preview] What’s new in your client account: Feedback and What’s new') && str_contains($body, '- You can comment on any page') && str_contains($body, '&lt;b&gt;here&lt;/b&gt;'), 'the admin previews the email, escaped');
+check(str_contains($body, 'dana@example.com') && str_contains($body, 'Send 1 email') && str_contains($body, 'turned off in admin'), 'the preview lists who gets it and who is skipped, and why');
+[$s, , $h] = http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body, 'client-update-send'), 'action' => 'send', 'id' => (string) $upd], $basic);
+check($s === 303 && str_contains($h['location'] ?? '', 'confirm=1') && !is_file($mailSink), 'without the confirm box nothing is sent');
+[$s, , $h] = http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body, 'client-update-send'), 'action' => 'send', 'id' => (string) $upd, 'confirm' => 'yes'], $basic);
+$mail = is_file($mailSink) ? (string) file_get_contents($mailSink) : '';
+check($s === 303 && str_contains($h['location'] ?? '', 'sent=1') && substr_count($mail, 'RCPT ') === 1 && str_contains($mail, 'RCPT dana@example.com'), 'the confirmed send emails the one active client');
+check(str_contains($mail, 'You can comment on any page') && str_contains($mail, '/client/updates.php#update-' . $upd) && str_contains($mail, 'update-emails'), 'the email carries the changelog, a link, and how to turn them off');
+$after = tylilo_client_update_get($upd);
+check($after['sent_to'] === [$dana] && $after['sent_by'] === 'ryan', 'the update records who was emailed');
+[$s, $body] = http('GET', '/admin/activity.php', $ryanJar, [], $basic);
+check(str_contains($body, 'emailed to 1 client'), 'the send is in the Activity log');
+check(str_contains(json_encode(tylilo_clients_read()['history']), 'Emailed client update #' . $upd), 'the client history records the email');
+[$s, $body] = http('GET', '/admin/client-updates.php?id=' . $upd, $ryanJar, [], $basic);
+check(str_contains($body, 'already emailed') && !str_contains($body, 'Send 1 email'), 'a second send skips clients already emailed');
+// Small changes are not emailable.
+[$s, $body] = http('GET', '/admin/client-updates.php?new=1', $ryanJar, [], $basic);
+[$s, , $h] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => 'Small tweak', 'items' => 'Spacing fix', 'published' => '1'], $basic);
+preg_match('/id=(\d+)/', $h['location'] ?? '', $m);
+$small = (int) ($m[1] ?? 0);
+[$s, $body] = http('GET', '/admin/client-updates.php?id=' . $small, $ryanJar, [], $basic);
+check(str_contains($body, 'marked as a small change, so it is not emailed') && !str_contains($body, 'name="action" value="send"'), 'a small change cannot be emailed');
+http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'send', 'id' => (string) $small, 'confirm' => 'yes'], $basic);
+check(substr_count((string) file_get_contents($mailSink), 'RCPT ') === 1, 'posting a send for a small change emails nobody');
+// The client's What's new page and their own opt-out.
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, 'What’s new') && str_contains($body, 'Small tweak') && str_contains($body, 'href="/client/updates.php"'), 'the client account page links to What’s new with the latest update');
+[$s, $body] = http('GET', '/client/updates.php', $client);
+check($s === 200 && str_contains($body, 'id="update-' . $upd . '"') && str_contains($body, 'New What’s new page &lt;b&gt;here&lt;/b&gt;') && str_contains($body, 'Spacing fix') && str_contains($body, 'Turn update emails off'), 'What’s new lists the changelog, escaped, with an email switch');
+check(!str_contains($body, '/arcade/'), 'What’s new has no Arcade link');
+[$s, , $h] = http('POST', '/client/updates.php', $client, ['csrf' => csrf_from($body, 'update-emails'), 'emails' => 'off']);
+check($s === 303 && (int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_optout'] === 1, 'a client can turn update emails off');
+check(tylilo_client_updates_skip_reason(tylilo_client_get($dana)['client'], tylilo_client_main_account(tylilo_clients_read(), $dana)) === 'the client turned these emails off', 'a client who opted out is skipped');
+[$s, $body] = http('GET', '/client/updates.php', $client);
+http('POST', '/client/updates.php', $client, ['csrf' => csrf_from($body, 'update-emails'), 'emails' => 'on']);
+check((int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_optout'] === 0, 'and back on');
+[$s] = http('GET', '/client/updates.php');
+check($s === 303, 'What’s new needs a client session');
+// Admin per-client switch, and hidden updates.
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+check(str_contains($body, 'Email client-area updates</dt><dd>On') && str_contains($body, 'Gets the next update email</dt><dd>Yes'), 'the client record shows the update email setting');
+http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body, 'client-updates-setting'), 'action' => 'updates_off', 'id' => (string) $dana], $basic);
+check(!tylilo_client_updates_allowed(tylilo_client_get($dana)['client']), 'an admin can turn update emails off for one client');
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body, 'client-updates-setting'), 'action' => 'updates_on', 'id' => (string) $dana], $basic);
+// Live site: emails off until an admin turns them on.
+check(!tylilo_client_updates_email_rule(false, []) && tylilo_client_updates_email_rule(true, []), 'update emails are on during the preview and off on the live site by default');
+tylilo_client_updates_set_live(true, ['id' => 1, 'username' => 'ryan']);
+$liveOn = tylilo_client_updates_email_rule(false, tylilo_clients_read()['settings']);
+tylilo_client_updates_set_live(false, ['id' => 1, 'username' => 'ryan']);
+check($liveOn && !tylilo_client_updates_email_rule(false, tylilo_clients_read()['settings']), 'an admin can turn update emails on for the live site, and off again');
+[$s, $body] = http('GET', '/admin/client-updates.php?id=' . $small, $ryanJar, [], $basic);
+[$s, , $h] = http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body, 'inq-admin-delete'), 'action' => 'delete', 'id' => (string) $small, 'confirm' => 'yes'], $basic);
+check($s === 303 && tylilo_client_update_get($small) === null, 'an update can be deleted');
+
 // Admin pages carry one quiet footer line, not the public footer.
 [$s, $body] = http('GET', '/admin/', $ryanJar, [], $basic);
 $foot = substr($body, (int) strpos($body, '<footer'));

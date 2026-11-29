@@ -88,6 +88,8 @@ function tylilo_clients_blank(): array
         'attempts' => [],
         'history' => [],
         'feedback' => [],
+        'updates' => [],
+        'settings' => [],
         'keys' => [],
     ];
 }
@@ -113,7 +115,7 @@ function tylilo_clients_with(callable $change): array
         $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
         $data = is_array($data) ? $data : [];
         $data += tylilo_clients_blank();
-        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history', 'feedback'] as $key) {
+        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history', 'feedback', 'updates', 'settings'] as $key) {
             if (!is_array($data[$key])) {
                 $data[$key] = [];
             }
@@ -128,6 +130,9 @@ function tylilo_clients_with(callable $change): array
             foreach ($data['clients'] as &$tyliloClientRow) {
                 if (is_array($tyliloClientRow) && !array_key_exists('feedback_on', $tyliloClientRow)) {
                     $tyliloClientRow['feedback_on'] = 1;
+                }
+                if (is_array($tyliloClientRow) && !array_key_exists('updates_on', $tyliloClientRow)) {
+                    $tyliloClientRow['updates_on'] = 1;
                 }
             }
             unset($tyliloClientRow);
@@ -479,6 +484,7 @@ function tylilo_client_create(array $clean, array $source, array $actor): array
             'notes' => $clean['notes'],
             'tags' => $clean['tags'],
             'feedback_on' => tylilo_client_feedback_default() ? 1 : 0,
+            'updates_on' => tylilo_client_feedback_default() ? 1 : 0,
             'created_at' => $now,
             'created_by' => (string) ($actor['username'] ?? ''),
             'updated_at' => $now,

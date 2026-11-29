@@ -43,6 +43,7 @@ function tylilo_admin_menu_groups(array $user): array
         if (tylilo_admin_client_feedback_shown()) {
             $consulting[] = ['/admin/client-feedback.php', 'Client feedback'];
         }
+        $consulting[] = ['/admin/client-updates.php', 'Client updates'];
     }
     if ($consulting !== []) {
         $groups[] = ['id' => 'consulting', 'label' => 'Consulting', 'links' => $consulting, 'logout' => false];
