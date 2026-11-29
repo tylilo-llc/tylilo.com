@@ -59,10 +59,10 @@ check($up, 'the test server started');
 /**
  * @return array{0: int, 1: string, 2: array<string, string>}
  */
-function http(string $method, string $url, array $cookies = [], array $post = []): array
+function http(string $method, string $url, array $cookies = [], array $post = [], array $extra = []): array
 {
     global $base;
-    $headers = [];
+    $headers = $extra;
     if ($cookies !== []) {
         $headers[] = 'Cookie: ' . implode('; ', array_map(static fn ($k, $v): string => $k . '=' . $v, array_keys($cookies), $cookies));
     }
@@ -130,10 +130,18 @@ check(count(tylilo_roadmap_with()['items']) === count(tylilo_roadmap_starter_ite
 check(str_contains($page, 'Added 13 starter items.') || str_contains($page, 'starter items were already added'), 'a status message confirms the import');
 check(str_contains($page, 'role="status" aria-live="polite"'), 'notices sit in a live region');
 check(str_contains($page, 'Launch: merge the preview into tylilo.com') && !str_contains($page, 'Playtest report uploads'), 'the active view lists open items and hides archived ones');
-check(preg_match('/Updated [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET/', $page) === 1, 'timestamps are shown in ET');
-check(str_contains($page, '<label for="rm-quick-1" class="visually-hidden">Status for '), 'each quick status select has a label');
+check(str_contains($page, '<ol class="roadmap-rows card" data-reorder="1"') && str_contains($page, 'class="roadmap-row') && !str_contains($page, 'Canceled by Ryan'), 'items show as compact rows without their notes');
+check(str_contains($page, 'class="roadmap-row-edit" href="/admin/roadmap.php?id=1"'), 'each row has an Edit link that opens the full item');
+check(str_contains($page, 'aria-label="Move up: ') && str_contains($page, 'aria-label="Move down: ') && str_contains($page, 'id="rm-row-live"') && str_contains($page, 'aria-describedby="rm-reorder-help"'), 'rows have labeled Move up and Move down buttons, help text and a live region');
+check(str_contains($page, 'class="roadmap-handle" title="Drag to reorder" aria-hidden="true"') && str_contains($page, '/assets/js/roadmap.js'), 'the drag handle is decorative and the reorder script loads');
+check(preg_match('/<option value="rank" selected>Up Next order<\/option>/', $page) === 1, 'Up Next order is the default sort');
+check(preg_match('/<input type="checkbox" name="ready" value="1"> <span>Ready<span class="visually-hidden"> to do next: [^<]+<\/span>/', $page) === 1, 'each ready checkbox has an accessible name that includes the item');
+check(substr_count($page, 'class="roadmap-ready-badge" hidden') === substr_count($page, 'class="roadmap-ready-badge"') && !str_contains($page, ' checked>'), 'no item starts ready');
 [, $archivedPage] = http('GET', '/admin/roadmap.php?view=archived', $ryan);
-check(str_contains($archivedPage, 'Playtest report uploads') && str_contains($archivedPage, 'Canceled by Ryan'), 'the archived view shows the canceled playtest item');
+check(str_contains($archivedPage, 'Playtest report uploads') && !str_contains($archivedPage, 'data-reorder="1"'), 'the archived view lists the canceled playtest item without reordering');
+[, $playtestPage] = http('GET', '/admin/roadmap.php?id=' . tylilo_roadmap_with()['items'][count(tylilo_roadmap_with()['items']) - 1]['id'], $ryan);
+check(str_contains($playtestPage, 'Edit item'), 'Edit opens the full item');
+check(preg_match('/updated [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET/i', $playtestPage) === 1, 'timestamps are shown in ET');
 [, $seoPage] = http('GET', '/admin/roadmap.php?area=SEO&sort=title', $ryan);
 check(str_contains($seoPage, 'Check Search Console') && !str_contains($seoPage, 'Tighten DMARC'), 'the area filter works');
 
@@ -148,7 +156,10 @@ $items = tylilo_roadmap_with()['items'];
 $new = end($items);
 check($status === 303 && $new['title'] === 'Write case studies <b>' && $new['owner'] === 'sam' && $new['created_by'] === 'ryan', 'the owner adds an item');
 [, $page] = http('GET', '/admin/roadmap.php?sort=created', $ryan);
-check(str_contains($page, 'Write case studies &lt;b&gt;') && !str_contains($page, '<img src=x') && str_contains($page, '&lt;img src=x'), 'titles and notes are escaped');
+[, $newEdit] = http('GET', '/admin/roadmap.php?id=' . $new['id'], $ryan);
+check(str_contains($page, 'Write case studies &lt;b&gt;') && !str_contains($page, '<img src=x') && !str_contains($newEdit, '<img src=x') && str_contains($newEdit, '&lt;img src=x'), 'titles and notes are escaped');
+$ranks = array_map(static fn (array $i): int => $i['rank'], tylilo_roadmap_with()['items']);
+check($new['rank'] === max($ranks) && $new['ready'] === false, 'a new item goes to the bottom of Up Next and is not ready');
 
 // Edit, conflict, status, archive, delete.
 $newId = (int) $new['id'];
@@ -179,11 +190,59 @@ check($status === 200 && str_contains($delPage, 'Tick the box to confirm the del
 $ids = array_map(static fn (array $i): int => $i['id'], tylilo_roadmap_with()['items']);
 check($status === 303 && !in_array($newId, $ids, true), 'a confirmed delete removes the item');
 
+// Up Next order and Ready.
+$rankOf = static function (): array {
+    $out = [];
+    foreach (tylilo_roadmap_with()['items'] as $i) {
+        $out[$i['id']] = $i;
+    }
+
+    return $out;
+};
+$activeIds = static fn (): array => array_map(static fn (array $i): int => $i['id'], tylilo_roadmap_filter(tylilo_roadmap_with()['items'], ['view' => 'active', 'sort' => 'rank']));
+$order = $activeIds();
+[$firstA, $secondA] = [$order[0], $order[1]];
+[$status, , $headers] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'move', 'dir' => 'down', 'id' => (string) $firstA, 'view' => 'active', 'sort' => 'rank']);
+$order2 = $activeIds();
+check($status === 303 && $order2[0] === $secondA && $order2[1] === $firstA && str_contains($headers['location'] ?? '', '#rm-row-' . $firstA), 'Move down works without JavaScript and returns to the row');
+http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'move', 'dir' => 'up', 'id' => (string) $order2[0], 'view' => 'active', 'sort' => 'rank']);
+check($activeIds()[0] === $secondA, 'moving the first item up leaves it first');
+$reversed = array_reverse($activeIds());
+[$status, $body] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'reorder', 'ids' => $reversed, 'view' => 'active', 'sort' => 'rank'], ['Accept: application/json']);
+$json = json_decode($body, true);
+check($status === 200 && ($json['ok'] ?? false) === true && $activeIds() === $reversed && is_array($json['ranks'] ?? null), 'drag-and-drop order saves through the reorder action and answers in JSON');
+$all = $rankOf();
+$ranksAll = array_map(static fn (array $i): int => $i['rank'], $all);
+sort($ranksAll);
+check($ranksAll === range(1, count($all)), 'ranks stay unique and gapless across every item, including hidden ones');
+[$status, $body] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => 'bad', 'action' => 'reorder', 'ids' => $order], ['Accept: application/json']);
+check($status === 403 && str_contains($body, '"ok":false') && $activeIds() === $reversed, 'a reorder with a bad CSRF token is refused and changes nothing');
+$target = $reversed[0];
+[$status, $body] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'ready', 'id' => (string) $target, 'ready' => '1'], ['Accept: application/json']);
+$json = json_decode($body, true);
+check($status === 200 && ($json['ready'] ?? null) === true && $rankOf()[$target]['ready'] === true, 'the row checkbox marks an item ready to do next');
+[, $page] = http('GET', '/admin/roadmap.php', $sam);
+check(substr_count($page, 'class="roadmap-ready-badge">') === 1 && str_contains($page, 'class="roadmap-row is-ready" id="rm-row-' . $target . '"'), 'a ready item shows the Ready badge');
+[, $readyPage] = http('GET', '/admin/roadmap.php?view=all&ready=1', $sam);
+check(substr_count($readyPage, '<li class="roadmap-row') === 1, 'the ready filter lists only ready items');
+[$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'ready', 'id' => (string) $target]);
+check($status === 303 && $rankOf()[$target]['ready'] === false, 'unticking the checkbox (no JavaScript) clears ready');
+$it = $rankOf()[$target];
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => (string) $target, 'updated_at' => (string) $it['updated_at'], 'title' => $it['title'], 'area' => $it['area'], 'status' => $it['status'], 'priority' => $it['priority'], 'target' => $it['target'], 'owner' => $it['owner'], 'notes' => $it['notes'], 'ready' => '1']);
+check($status === 303 && $rankOf()[$target]['ready'] === true && $rankOf()[$target]['rank'] === $it['rank'], 'the edit form sets ready without changing the order');
+[, $editPage] = http('GET', '/admin/roadmap.php?id=' . $target, $ryan);
+check(str_contains($editPage, 'name="ready" value="1" aria-describedby="rm-ready-hint" checked') || preg_match('/name="ready"[^>]*checked/', $editPage) === 1, 'the edit form shows the ready checkbox ticked');
+check(str_contains($editPage, 'Up Next position:'), 'the edit form shows the Up Next position');
+
 $lee = login('lee');
 [$status] = http('GET', '/admin/roadmap.php', $lee);
 check($status === 403, 'a member without roadmap access gets 403');
 [$status] = http('POST', '/admin/roadmap.php', $lee, ['csrf' => 'x', 'action' => 'delete', 'id' => '1', 'confirm' => '1']);
 check($status === 403 && in_array(1, array_map(static fn (array $i): int => $i['id'], tylilo_roadmap_with()['items']), true), 'a member without access cannot change items');
+[$status] = http('POST', '/admin/roadmap.php', $lee, ['csrf' => 'x', 'action' => 'ready', 'id' => (string) $order[0], 'ready' => '1']);
+check($status === 403 && $rankOf()[$order[0]]['ready'] === false, 'a member without roadmap access cannot mark an item ready');
+[$status] = http('POST', '/admin/roadmap.php', $lee, ['csrf' => 'x', 'action' => 'reorder', 'ids' => $order]);
+check($status === 403 && $activeIds() === $reversed, 'a member without roadmap access cannot reorder');
 [, $leeHome] = http('GET', '/admin/', $lee);
 check(!str_contains($leeHome, 'href="/admin/roadmap.php"'), 'members without access do not see the menu link');
 [, $ryanHome] = http('GET', '/admin/', $ryan);
@@ -192,7 +251,7 @@ check(str_contains($ryanHome, 'href="/admin/roadmap.php"'), 'the owner sees Road
 // Activity log.
 $activity = tylilo_admin_with(static fn (array $d): array => $d)['activity'];
 $actions = array_map(static fn (array $row): string => $row['action'], $activity);
-foreach (['roadmap-create', 'roadmap-edit', 'roadmap-status', 'roadmap-archive', 'roadmap-delete'] as $action) {
+foreach (['roadmap-create', 'roadmap-edit', 'roadmap-status', 'roadmap-archive', 'roadmap-delete', 'roadmap-reorder', 'roadmap-ready'] as $action) {
     check(in_array($action, $actions, true), 'Activity log records ' . $action);
 }
 $statusRow = array_values(array_filter($activity, static fn (array $row): bool => $row['action'] === 'roadmap-status'));
