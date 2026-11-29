@@ -145,6 +145,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } elseif ($action === 'login_off' || $action === 'login_on') {
         tylilo_client_set_login($id, $action === 'login_on', $me);
         $back($id, $action === 'login_on' ? 'loginon=1' : 'loginoff=1');
+    } elseif ($action === 'feedback_off' || $action === 'feedback_on') {
+        tylilo_client_set_feedback($id, $action === 'feedback_on', $me);
+        $back($id, $action === 'feedback_on' ? 'feedbackon=1' : 'feedbackoff=1');
     } elseif ($action === 'delete') {
         if (!$isOwner) {
             tylilo_admin_forbid();
@@ -169,6 +172,8 @@ $messages = [
     'loginon' => 'Sign-in is on for this client.',
     'loginoff' => 'Sign-in is off. Any active client sessions were signed out and open links were cancelled.',
     'deleted' => 'The client, their login, and their history were deleted.',
+    'feedbackon' => 'This client can now leave feedback on the site.',
+    'feedbackoff' => 'This client can no longer leave feedback. What they already sent stays in Client feedback, and they can still read it.',
 ];
 foreach ($messages as $flag => $text) {
     if (isset($_GET[$flag])) {
@@ -388,6 +393,21 @@ if (isset($_GET['id'])) {
         }
     }
     $html .= '</div>';
+
+    // Site feedback (per client).
+    require_once dirname(__DIR__) . '/includes/client-feedback.php';
+    $feedbackOn = tylilo_client_feedback_allowed($c);
+    $sentCount = 0;
+    foreach (tylilo_client_feedback_all() as $fbRow) {
+        if ((int) $fbRow['client_id'] === $id) {
+            $sentCount++;
+        }
+    }
+    $html .= '<div class="card client-feedback-setting"><h2>Site feedback</h2>';
+    $html .= '<dl class="inq-admin-answers client-dl"><dt>Client can leave feedback</dt><dd>' . ($feedbackOn ? 'On' : 'Off') . '</dd>';
+    $html .= '<dt>Feedback sent</dt><dd>' . ($sentCount > 0 ? '<a href="/admin/client-feedback.php">' . $sentCount . ($sentCount === 1 ? ' item' : ' items') . '</a>' : 'None yet') . '</dd></dl>';
+    $html .= '<p class="muted">When on, the client sees “Comment on this page” at the top of each page and can send, edit, and delete their own feedback. When off, they can only read what they already sent.' . (!tylilo_client_feedback_enabled() ? ' <strong>Client feedback is turned off for everyone right now (master switch), so this setting has no effect.</strong>' : '') . '</p>';
+    $html .= '<form method="post" action="/admin/clients.php?id=' . $id . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="' . ($feedbackOn ? 'feedback_off' : 'feedback_on') . '"><input type="hidden" name="id" value="' . $id . '"><button type="submit" class="' . ($feedbackOn ? 'btn' : 'btn send') . '">' . ($feedbackOn ? 'Turn feedback off' : 'Turn feedback on') . '</button></form></div>';
 
     // History.
     $history = array_values(array_filter(tylilo_clients_read()['history'], static fn (array $h): bool => (int) ($h['client_id'] ?? 0) === $id));

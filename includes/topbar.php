@@ -22,7 +22,7 @@ $nonce = tylilo_e($cspNonce);
         <a class="nav-cta" href="/inquiry"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/inquiry'): ?> aria-current="page"<?php endif; ?>>Start an inquiry</a>
       </nav>
 <?php if (defined('TYLILO_CLIENT_VIEW')): ?>
-      <p class="client-view-note"><a href="/client/">Client account<?= TYLILO_CLIENT_VIEW !== '' ? ': ' . tylilo_e(TYLILO_CLIENT_VIEW) : '' ?></a><?php if (function_exists('tylilo_client_feedback_enabled') && tylilo_client_feedback_enabled()): ?><?php $tyliloFeedbackHere = tylilo_client_feedback_page((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH)); ?><a class="client-feedback-link" href="/client/feedback.php<?= $tyliloFeedbackHere !== '' && $tyliloFeedbackHere !== 'general' ? '?page=' . tylilo_e(rawurlencode($tyliloFeedbackHere)) : '' ?>">Comment on this page</a><?php endif; ?></p>
+      <p class="client-view-note"><a href="/client/">Client account<?= TYLILO_CLIENT_VIEW !== '' ? ': ' . tylilo_e(TYLILO_CLIENT_VIEW) : '' ?></a><?php if (defined('TYLILO_CLIENT_FEEDBACK_HERE') && TYLILO_CLIENT_FEEDBACK_HERE): ?><?php $tyliloFeedbackHere = tylilo_client_feedback_page((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH)); ?><a class="client-feedback-link" href="/client/feedback.php<?= $tyliloFeedbackHere !== '' && $tyliloFeedbackHere !== 'general' ? '?page=' . tylilo_e(rawurlencode($tyliloFeedbackHere)) : '' ?>">Comment on this page</a><?php endif; ?></p>
 <?php endif; ?>
 <?php else: ?>
       <a class="wordmark" href="/" aria-label="Tylilo, home"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>

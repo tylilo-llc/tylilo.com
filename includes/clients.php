@@ -122,6 +122,16 @@ function tylilo_clients_with(callable $change): array
             $data['keys'] = [];
         }
         $before = json_encode($data);
+        // Clients made on the preview may leave feedback; store it on each
+        // record so the value survives launch unchanged.
+        if (tylilo_is_preview()) {
+            foreach ($data['clients'] as &$tyliloClientRow) {
+                if (is_array($tyliloClientRow) && !array_key_exists('feedback_on', $tyliloClientRow)) {
+                    $tyliloClientRow['feedback_on'] = 1;
+                }
+            }
+            unset($tyliloClientRow);
+        }
         if (!is_string($data['keys']['csrf'] ?? null) || strlen((string) $data['keys']['csrf']) < 32) {
             $data['keys']['csrf'] = bin2hex(random_bytes(32));
         }
@@ -468,6 +478,7 @@ function tylilo_client_create(array $clean, array $source, array $actor): array
             'start_date' => $clean['start_date'],
             'notes' => $clean['notes'],
             'tags' => $clean['tags'],
+            'feedback_on' => tylilo_client_feedback_default() ? 1 : 0,
             'created_at' => $now,
             'created_by' => (string) ($actor['username'] ?? ''),
             'updated_at' => $now,
@@ -609,6 +620,58 @@ function tylilo_client_set_login(int $id, bool $on, array $actor): bool
     });
     if ($done) {
         tylilo_client_activity((int) ($actor['id'] ?? 0), (string) ($actor['username'] ?? ''), $on ? 'client-login-on' : 'client-login-off', 'Client #' . $id . ': sign-in turned ' . ($on ? 'on' : 'off'));
+    }
+
+    return $done;
+}
+
+/** New clients may leave site feedback by default on the preview only. */
+function tylilo_client_feedback_default(): bool
+{
+    return tylilo_is_preview();
+}
+
+/**
+ * Whether this client may leave site feedback (the per-client setting).
+ * A record without the setting uses the default for this site.
+ *
+ * @param array<string, mixed>|null $client
+ */
+function tylilo_client_feedback_allowed(?array $client): bool
+{
+    if ($client === null) {
+        return false;
+    }
+
+    return array_key_exists('feedback_on', $client) ? (int) $client['feedback_on'] === 1 : tylilo_client_feedback_default();
+}
+
+/**
+ * Turn "Client can leave feedback" on or off for one client.
+ *
+ * @param array<string, mixed> $actor
+ */
+function tylilo_client_set_feedback(int $id, bool $on, array $actor): bool
+{
+    $done = false;
+    tylilo_clients_with(static function (array $data) use ($id, $on, $actor, &$done): array {
+        foreach ($data['clients'] as &$client) {
+            if ((int) $client['id'] === $id) {
+                $client['feedback_on'] = $on ? 1 : 0;
+                $client['updated_at'] = time();
+                $client['updated_by'] = (string) ($actor['username'] ?? '');
+                $done = true;
+            }
+        }
+        unset($client);
+        if ($done) {
+            tylilo_client_history_add($data, $id, $actor, $on ? 'client-feedback-on' : 'client-feedback-off', $on ? 'Turned site feedback on' : 'Turned site feedback off');
+        }
+
+        return $data;
+    });
+    if ($done) {
+        tylilo_client_activity((int) ($actor['id'] ?? 0), (string) ($actor['username'] ?? ''), $on ? 'client-feedback-on' : 'client-feedback-off', 'Client #' . $id . ': site feedback turned ' . ($on ? 'on' : 'off'));
     }
 
     return $done;

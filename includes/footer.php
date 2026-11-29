@@ -7,7 +7,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
     exit;
 }
 ?>
-  <footer class="site-footer">
+  <footer class="site-footer<?= tylilo_request_is_admin() && !(function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()) ? ' admin-footer' : '' ?>">
 <?php if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()): ?>
     <div class="footer-pro footer-admin">
       <div class="footer-brand">
@@ -51,18 +51,8 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
     </div>
     <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?><?php if (defined('TYLILO_CLIENT_VIEW')): ?><a class="legal-sign" href="/client/">Your account</a><?php else: ?><a class="legal-sign" href="/admin/" rel="nofollow">Sign in</a><?php endif; ?></p>
 <?php else: ?>
-    <div class="footer-pro footer-admin">
-      <div class="footer-brand">
-        <p class="footer-name"><?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
-      </div>
-      <nav aria-label="Footer">
-        <p class="footer-label">Site</p>
-        <a href="/arcade/">UDLR Arcade</a>
-        <a href="/accessibility">Accessibility</a>
-        <a href="/privacy">Privacy</a>
-      </nav>
-    </div>
-    <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
+<?php $tyliloFooterUser = function_exists('tylilo_admin_current') ? tylilo_admin_current() : null; ?>
+    <p class="admin-footer-line"><?php if ($tyliloFooterUser !== null): ?>Signed in as <strong><?= tylilo_e((string) ($tyliloFooterUser['username'] ?? '')) ?></strong><span aria-hidden="true"> · </span><?php endif; ?><?= tylilo_is_preview() ? 'Preview site' : 'Live site' ?><span aria-hidden="true"> · </span><a href="/privacy">Privacy</a><span aria-hidden="true"> · </span><a href="/accessibility">Accessibility</a></p>
 <?php endif; ?>
   </footer>
 <?php if (!empty($pageA2hs)): ?>

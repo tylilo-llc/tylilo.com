@@ -25,7 +25,7 @@ $arcade = (string) file_get_contents($root . '/arcade/index.php');
 
 check(!str_contains($topbar, '/arcade/'), 'the header nav has no Arcade link');
 check(!str_contains($home, 'side-note') && !str_contains($home, 'href="/arcade/"'), 'the home page body has no Arcade note or link');
-check(substr_count($footer, 'href="/arcade/"') === 2 && substr_count($footer, '>UDLR Arcade</a>') === 2, 'the footer is the only public place with an Arcade link, labeled UDLR Arcade');
+check(substr_count($footer, 'href="/arcade/"') === 1 && substr_count($footer, '>UDLR Arcade</a>') === 1, 'the footer is the only public place with an Arcade link, labeled UDLR Arcade');
 check(!str_contains($footer, '>Arcade</a>'), 'the footer no longer uses the shorter Arcade label');
 check(str_contains($arcade, "\$pageTitle = 'UDLR Arcade — Tylilo, LLC'"), 'the arcade title names the UDLR Arcade and Tylilo, LLC');
 check(str_contains($arcade, 'UDLR Arcade is a side project of browser games from Tylilo, LLC'), 'the meta description names the UDLR Arcade and Tylilo, LLC');

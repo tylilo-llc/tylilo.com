@@ -169,6 +169,7 @@ check(!str_contains($body, 'The budget field is confusing') && !str_contains($bo
 
 [$s, $form] = http($p . '/admin/roadmap.php?new=1&from_feedback=1', $ryan);
 check($s === 200 && str_contains($form, 'value="The budget field is confusing."') && str_contains($form, 'client feedback #1') && str_contains($form, 'name="from_feedback" value="1"'), 'the new item form is prefilled with the title, the source, and the link');
+check(str_contains($form, 'name="feedback_done" value="1"') && preg_match('/name="feedback_done" value="1"[^>]*checked/', $form) === 1, 'the form offers Also mark this feedback done, ticked');
 check(str_contains($form, 'Nothing is on the roadmap yet') && str_contains($form, '&lt;b&gt;bold&lt;/b&gt;'), 'the form says nothing is saved yet and escapes the text');
 check(preg_match('/<option value="Consulting" selected/', $form) === 1, 'Consulting is selected');
 check(count($prodItems()) === $liveBefore && tylilo_client_feedback_get(1)['roadmap_id'] === 0, 'opening the prefilled form writes nothing');
@@ -184,6 +185,9 @@ check($s === 303 && $newId > 0 && str_contains($h['location'] ?? '', '/admin/cli
 check(($live['status'] ?? '') === 'planned' && str_contains((string) ($live['notes'] ?? ''), 'Ryan’s own notes.') && tylilo_client_feedback_id_in_notes((string) ($live['notes'] ?? '')) === 1, 'the item keeps Ryan’s edits and the link back to the feedback');
 check(!str_contains(json_encode($live), str_repeat('a', 32)), 'no attachment is copied to the roadmap');
 $after = tylilo_client_feedback_get(1);
+check($after['resolved'] === 0, 'leaving Also mark done unticked keeps the feedback open');
+[, $body] = http($p . '/admin/client-feedback.php?id=1&roadmap=' . $newId, $ryan);
+check(str_contains($body, 'This feedback is still open.') && str_contains($body, 'Mark this feedback done'), 'the confirmation offers Mark done');
 check($after['roadmap_id'] === $newId && $after['roadmap_title'] === 'Clarify the inquiry budget field' && $after['roadmap_by'] === 'ryan', 'the feedback records its roadmap item');
 [, $body] = http($p . '/admin/client-feedback.php?id=1&roadmap=' . $newId, $ryan);
 check(str_contains($body, 'On roadmap #' . $newId) && str_contains($body, 'Added to the roadmap as') && !str_contains($body, 'Make a roadmap item'), 'the feedback shows On roadmap #N instead of the button');
@@ -199,6 +203,16 @@ check(str_contains($hist, 'became roadmap item #' . $newId), 'the client history
 [, $form] = http($p . '/admin/roadmap.php?new=1&from_feedback=1', $ryan);
 check(str_contains($form, 'already on the roadmap as'), 'starting again warns it is already on the roadmap');
 check(count($prodItems()) === $liveBefore + 1, 'exactly one live item was added');
+// Second feedback, saved with Also mark done ticked.
+[, $form2] = http($p . '/admin/roadmap.php?new=1&from_feedback=2', $ryan);
+preg_match('/name="csrf" value="([^"]+)"/', $form2, $m);
+[$s, , $h] = http($p . '/admin/roadmap.php', $ryan, ['csrf' => $m[1] ?? '', 'action' => 'save', 'id' => '0', 'updated_at' => '0', 'from_feedback' => '2', 'feedback_done' => '1',
+    'title' => 'Services page idea', 'notes' => '', 'area' => 'Consulting', 'status' => 'idea', 'priority' => 'medium', 'owner' => '', 'target' => '']);
+check($s === 303 && tylilo_client_feedback_get(2)['resolved'] === 1 && tylilo_client_feedback_get(2)['roadmap_id'] > 0, 'with Also mark done ticked, saving marks the feedback done');
+[, $body] = http($p . '/admin/client-feedback.php?id=2&roadmap=' . tylilo_client_feedback_get(2)['roadmap_id'], $ryan);
+check(str_contains($body, 'this feedback is marked done') && !str_contains($body, 'Mark this feedback done'), 'the confirmation says it is done');
+$activity = json_decode((string) @file_get_contents($prevDir . '/admin.json'), true)['activity'] ?? [];
+check(in_array('client-feedback-done', array_map(static fn (array $r): string => (string) ($r['action'] ?? ''), $activity), true), 'Activity logs the feedback marked done');
 
 proc_terminate($prod);
 proc_terminate($prev);
