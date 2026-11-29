@@ -105,6 +105,7 @@ jobs:
         id: auth
         env:
           PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+          PREVIEW_CLIENT_PASSWORD: ${{ secrets.PREVIEW_CLIENT_PASSWORD }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
@@ -267,6 +268,21 @@ jobs:
           hash=$(printf '%s' "${PREVIEW_PASSWORD}" | openssl passwd -apr1 -stdin)
           printf 'ryan:%s\n' "$hash" > "$work/.htpasswd"
           unset hash
+          # Optional second login for Ryan's client. With no PREVIEW_CLIENT_PASSWORD
+          # secret (or an empty one) there is no client line, so that login does not exist.
+          client_login=off
+          if [ -n "${PREVIEW_CLIENT_PASSWORD:-}" ]; then
+            if [ "${#PREVIEW_CLIENT_PASSWORD}" -lt 12 ]; then
+              echo "PREVIEW_CLIENT_PASSWORD is shorter than 12 characters. The client login was NOT added."
+            else
+              hash=$(printf '%s' "${PREVIEW_CLIENT_PASSWORD}" | openssl passwd -apr1 -stdin)
+              printf 'client:%s\n' "$hash" >> "$work/.htpasswd"
+              unset hash
+              client_login=on
+            fi
+          fi
+          echo "Preview client login: ${client_login}"
+          echo "client_login=${client_login}" >> "$GITHUB_OUTPUT"
           if [ ! -s "$work/.htpasswd" ]; then
             echo "Failed to generate the preview password file."
             exit 1
@@ -276,10 +292,12 @@ jobs:
           import os, pathlib, sys
           path = pathlib.Path(os.environ["PREVIEW_HTPASSWD"])
           text = path.read_text()
-          if not text.startswith("ryan:") or "\n" not in text or len(text) < 20:
+          lines = text.splitlines()
+          users = [line.split(":", 1)[0] for line in lines]
+          if not text.startswith("ryan:") or "\n" not in text or len(text) < 20 or users not in (["ryan"], ["ryan", "client"]):
               print("The password file was not generated correctly.")
               sys.exit(1)
-          print("Preview password file generated for username ryan.")
+          print("Preview password file generated for: " + ", ".join(users))
           PY
 
           if ! ftp_curl --ftp-create-dirs -T "$work/.htpasswd" \
@@ -647,6 +665,8 @@ jobs:
         if: steps.ftp.outputs.ready == 'true'
         env:
           PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+          PREVIEW_CLIENT_PASSWORD: ${{ secrets.PREVIEW_CLIENT_PASSWORD }}
+          CLIENT_LOGIN: ${{ steps.auth.outputs.client_login }}
           SEND_TEST_EMAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test_email && 'true' || 'false' }}
         run: |
           set -euo pipefail
@@ -717,6 +737,41 @@ jobs:
           fi
           echo "Preview homepage sends X-Robots-Tag noindex, nofollow."
           rm -f "$headers"
+
+          # The client login: a wrong password is always refused; with the secret
+          # set, the right one opens the site but not the admin or the roadmap API.
+          cfg=$(mktemp)
+          printf 'machine preview.tylilo.com\nlogin client\npassword %s\n' "not-the-client-password-$(openssl rand -hex 8)" > "$cfg"
+          code_c=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 20 --max-time 20 https://preview.tylilo.com/ || true)
+          rm -f "$cfg"
+          echo "preview.tylilo.com/ as client with a wrong password: HTTP ${code_c}"
+          if [ "$code_c" != "401" ]; then
+            echo "The client login accepted a wrong password."
+            exit 1
+          fi
+          if [ "${CLIENT_LOGIN:-off}" = "on" ]; then
+            cfg=$(mktemp)
+            printf 'machine preview.tylilo.com\nlogin client\npassword %s\n' "${PREVIEW_CLIENT_PASSWORD}" > "$cfg"
+            code_c=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 20 --max-time 20 https://preview.tylilo.com/ || true)
+            code_admin=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 20 --max-time 20 https://preview.tylilo.com/admin/roadmap.php || true)
+            code_api=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 20 --max-time 20 https://preview.tylilo.com/api/roadmap.php || true)
+            rm -f "$cfg"
+            echo "As client: home HTTP ${code_c}, admin roadmap HTTP ${code_admin}, roadmap API HTTP ${code_api}"
+            if [ "$code_c" != "200" ]; then
+              echo "The client login did not open the preview."
+              exit 1
+            fi
+            if [ "$code_admin" = "200" ] || [ "$code_api" = "200" ]; then
+              echo "The client login reached the admin or the roadmap API without signing in."
+              exit 1
+            fi
+          else
+            echo "No client login is configured (PREVIEW_CLIENT_PASSWORD is not set)."
+          fi
 
           cfg=$(mktemp)
           printf 'machine preview.tylilo.com\nlogin ryan\npassword %s\n' "${PREVIEW_PASSWORD}" > "$cfg"
