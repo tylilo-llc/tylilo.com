@@ -9,7 +9,7 @@ Satisfy Any
 </IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "\.vcf$">
-    Header set Content-Disposition "inline; filename=\"Tylilo-LLC.vcf\""
+    Header set Content-Disposition "inline; filename=Tylilo-LLC.vcf"
     Header set Cache-Control "public, max-age=86400"
     Header set X-Content-Type-Options "nosniff"
   </FilesMatch>
