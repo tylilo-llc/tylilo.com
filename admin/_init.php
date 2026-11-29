@@ -40,6 +40,9 @@ function tylilo_admin_menu_groups(array $user): array
     }
     if (tylilo_admin_can($user, 'clients')) {
         $consulting[] = ['/admin/clients.php', 'Clients'];
+        if (tylilo_admin_client_feedback_shown()) {
+            $consulting[] = ['/admin/client-feedback.php', 'Client feedback'];
+        }
     }
     if ($consulting !== []) {
         $groups[] = ['id' => 'consulting', 'label' => 'Consulting', 'links' => $consulting, 'logout' => false];
@@ -108,6 +111,37 @@ function tylilo_admin_inquiries_unread(array $user): int
     }
 }
 
+/**
+ * Client feedback this person has not opened yet, or 0 without the Clients permission.
+ *
+ * @param array<string, mixed> $user
+ */
+function tylilo_admin_client_feedback_unread(array $user): int
+{
+    if (!tylilo_admin_can($user, 'clients')) {
+        return 0;
+    }
+    try {
+        require_once dirname(__DIR__) . '/includes/client-feedback.php';
+
+        return tylilo_client_feedback_unread_count((int) ($user['id'] ?? 0));
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** The Client feedback page shows while feedback is on (preview) or while items remain. */
+function tylilo_admin_client_feedback_shown(): bool
+{
+    try {
+        require_once dirname(__DIR__) . '/includes/client-feedback.php';
+
+        return tylilo_client_feedback_enabled() || tylilo_client_feedback_all() !== [];
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 function tylilo_admin_unread_badge(int $count, string $label): string
 {
     if ($count < 1) {
@@ -143,9 +177,11 @@ function tylilo_admin_menu_html(array $user, string $path): string
             $aria = '';
             if ($href === '/admin/inquiries.php') {
                 $unread = tylilo_admin_inquiries_unread($user);
-                if ($unread > 0) {
-                    $aria = ' aria-label="' . tylilo_e($label . ', ' . $unread . ' unread') . '"';
-                }
+            } elseif ($href === '/admin/client-feedback.php') {
+                $unread = tylilo_admin_client_feedback_unread($user);
+            }
+            if ($unread > 0) {
+                $aria = ' aria-label="' . tylilo_e($label . ', ' . $unread . ' unread') . '"';
             }
             $html .= '<a href="' . tylilo_e($href) . '"' . ($here ? ' aria-current="page"' : '') . $aria . '>' . tylilo_e($label) . tylilo_admin_unread_badge($unread, $label) . '</a>';
         }
@@ -222,6 +258,11 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
                 $clientCount = 0;
             }
             $body .= '<p>' . ($clientCount === 0 ? 'No clients yet.' : ($clientCount === 1 ? '1 client.' : $clientCount . ' clients.')) . '</p>';
+            if (tylilo_admin_client_feedback_shown()) {
+                $feedbackUnread = tylilo_admin_client_feedback_unread($user);
+                $body .= '<p>' . ($feedbackUnread === 0 ? 'No unread client feedback.' : ($feedbackUnread === 1 ? '1 unread client feedback item.' : $feedbackUnread . ' unread client feedback items.')) . '</p>';
+                $clientFeedbackAction = ['/admin/client-feedback.php', 'View client feedback', $feedbackUnread];
+            }
         }
         if (tylilo_admin_can($user, 'contacts.view')) {
             $body .= '<p>' . ($people === 0 ? 'No contact profiles yet.' : ($people === 1 ? '1 person in Contacts.' : $people . ' people in Contacts.')) . '</p>';
@@ -229,6 +270,9 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         }
         if (tylilo_admin_can($user, 'clients')) {
             $actions[] = ['/admin/clients.php', 'View clients'];
+            if (isset($clientFeedbackAction)) {
+                $actions[] = $clientFeedbackAction;
+            }
         }
     } elseif ($id === 'software') {
         $body = '<p>Castmaker and other tools will appear here.</p>';
@@ -339,7 +383,7 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         $body = '<p>Nothing to report yet.</p>';
     }
     $html = '<article class="card admin-dash-card" data-dash="' . tylilo_e($id) . '">';
-    $consultingUnread = $id === 'consulting' ? tylilo_admin_inquiries_unread($user) : 0;
+    $consultingUnread = $id === 'consulting' ? tylilo_admin_inquiries_unread($user) + tylilo_admin_client_feedback_unread($user) : 0;
     $html .= '<h2>' . tylilo_e($title) . tylilo_admin_unread_badge($consultingUnread, $title) . '</h2>' . $body;
     if ($actions !== []) {
         $html .= '<p class="admin-dash-actions">';
@@ -378,8 +422,17 @@ function tylilo_admin_layout(string $title, string $main): void
         echo '<div class="admin-shell">';
         echo '<div class="admin-menu">';
         echo '<div class="admin-menu-bar">';
-        $menuUnread = tylilo_admin_inquiries_unread($user);
-        $menuLabel = $menuUnread > 0 ? 'Menu, ' . $menuUnread . ' unread inquiries' : 'Menu';
+        $menuInquiries = tylilo_admin_inquiries_unread($user);
+        $menuFeedback = tylilo_admin_client_feedback_unread($user);
+        $menuUnread = $menuInquiries + $menuFeedback;
+        $menuParts = [];
+        if ($menuInquiries > 0) {
+            $menuParts[] = $menuInquiries . ' unread ' . ($menuInquiries === 1 ? 'inquiry' : 'inquiries');
+        }
+        if ($menuFeedback > 0) {
+            $menuParts[] = $menuFeedback . ' unread client feedback';
+        }
+        $menuLabel = $menuParts !== [] ? 'Menu, ' . implode(', ', $menuParts) : 'Menu';
         echo '<button type="button" class="admin-menu-toggle" id="admin-menu-toggle" aria-expanded="false" aria-controls="admin-menu-panel"' . ($menuUnread > 0 ? ' aria-label="' . tylilo_e($menuLabel) . '"' : '') . '>';
         echo '<svg class="admin-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22">';
         echo '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';

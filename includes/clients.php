@@ -87,6 +87,7 @@ function tylilo_clients_blank(): array
         'sessions' => [],
         'attempts' => [],
         'history' => [],
+        'feedback' => [],
         'keys' => [],
     ];
 }
@@ -112,7 +113,7 @@ function tylilo_clients_with(callable $change): array
         $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
         $data = is_array($data) ? $data : [];
         $data += tylilo_clients_blank();
-        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history'] as $key) {
+        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history', 'feedback'] as $key) {
             if (!is_array($data[$key])) {
                 $data[$key] = [];
             }
@@ -641,6 +642,10 @@ function tylilo_client_delete(int $id, array $actor): bool
         $data['sessions'] = array_values(array_filter($data['sessions'], static fn (array $s): bool => !in_array((int) ($s['account_id'] ?? 0), $accountIds, true)));
         $data['tokens'] = array_values(array_filter($data['tokens'], static fn (array $t): bool => !in_array((int) ($t['account_id'] ?? 0), $accountIds, true)));
         $data['history'] = array_values(array_filter($data['history'], static fn (array $h): bool => (int) ($h['client_id'] ?? 0) !== $id));
+        if ($done) {
+            require_once __DIR__ . '/client-feedback.php';
+            tylilo_client_feedback_delete_for_client($data, $id);
+        }
 
         return $data;
     });
