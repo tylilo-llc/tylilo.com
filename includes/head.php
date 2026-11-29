@@ -57,9 +57,13 @@ if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/img/favicon-16.png">
   <link rel="apple-touch-icon" href="<?= tylilo_e(tylilo_asset('/assets/img/apple-touch-icon.png')) ?>" sizes="180x180">
+<?php if (defined('TYLILO_CLIENT_VIEW') || (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page())): ?>
+  <meta name="apple-mobile-web-app-title" content="Tylilo">
+<?php else: ?>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="UDLR Arcade">
   <link rel="manifest" href="/site.webmanifest">
+<?php endif; ?>
   <script nonce="<?= $nonce ?>">
     (function () {
       var theme = "auto";

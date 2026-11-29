@@ -54,11 +54,11 @@ function tylilo_client_gate_types(): array
 
 function tylilo_client_gate_php_allowed(string $rel): bool
 {
-    if (in_array($rel, ['/index.php', '/inquiry.php', '/contact.php', '/privacy.php', '/terms.php', '/accessibility.php', '/404.php', '/arcade/index.php', '/arcade/early.php', '/otradio/index.php'], true)) {
+    if (in_array($rel, ['/index.php', '/inquiry.php', '/contact.php', '/privacy.php', '/terms.php', '/accessibility.php', '/404.php', '/otradio/index.php'], true)) {
         return true;
     }
 
-    return preg_match('#^/arcade/[a-z0-9-]+/index\.php$#', $rel) === 1;
+    return false;
 }
 
 /**
@@ -79,15 +79,17 @@ function tylilo_client_gate_route(string $requestUri, string $root, string $quer
     if (preg_match('#^/client(/|$)#i', $uri) === 1) {
         return ['type' => 'self'];
     }
+    // The Arcade has nothing to do with consulting: client accounts never see it
+    // (games, early builds, the beta folder, or the scores API).
+    if (preg_match('#^/(arcade|beta)([/.]|$)#i', $uri) === 1) {
+        return ['type' => 'deny', 'reason' => 'arcade'];
+    }
     if (preg_match('#^/(admin|api|includes|scripts|data|tylilo-data|tests|beta|cgi-bin|feedback-files|idea-images)(/|$)#i', $uri) === 1
         || in_array(strtolower($uri), ['/config.php', '/router.php'], true)) {
         return ['type' => 'deny'];
     }
     if ($uri === '/index.html' || $uri === '/index.php') {
         return ['type' => 'redirect', 'location' => '/' . $qs];
-    }
-    if ($uri === '/arcade/index.html' || $uri === '/arcade/index.php') {
-        return ['type' => 'redirect', 'location' => '/arcade/' . $qs];
     }
     if (preg_match('#^/apple-touch-icon(-precomposed)?\.png$#', $uri) === 1) {
         return ['type' => 'redirect', 'location' => '/assets/img/apple-touch-icon.png'];
@@ -105,16 +107,6 @@ function tylilo_client_gate_route(string $requestUri, string $root, string $quer
         if ($uri === '/' . $page) {
             return ['type' => 'php', 'file' => $root . '/' . $page . '.php'];
         }
-    }
-    if (preg_match('#^/arcade/([a-z0-9-]+)/index\.html$#', $uri, $m) === 1) {
-        return ['type' => 'redirect', 'location' => '/arcade/' . $m[1] . '/' . $qs];
-    }
-    if (preg_match('#^/arcade/([a-z0-9-]+)$#', $uri, $m) === 1 && !is_dir($root . $uri)) {
-        return ['type' => 'redirect', 'location' => '/arcade/' . $m[1] . '/' . $qs];
-    }
-    $released = function_exists('tylilo_arcade_released_slugs') ? tylilo_arcade_released_slugs() : ['solitaire', 'red-rain', 'pop-spiral', 'jungle-rescue'];
-    if (preg_match('#^/arcade/([a-z0-9-]+)/$#', $uri, $m) === 1 && !in_array($m[1], $released, true)) {
-        return ['type' => 'php', 'file' => $root . '/arcade/early.php', 'get' => ['game' => $m[1]]];
     }
     if ($uri === '/') {
         return ['type' => 'php', 'file' => $root . '/index.php'];

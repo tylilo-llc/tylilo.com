@@ -119,11 +119,15 @@ check(!$locked['ok'] && str_contains($locked['error'], 'Too many'), 'too many fa
 $rawAttempts = (string) file_get_contents($dir . '/clients.json');
 $attemptsJson = json_encode(json_decode($rawAttempts, true)['attempts'] ?? []);
 check(!str_contains($rawAttempts, '198.51.100') && !str_contains((string) $attemptsJson, 'ana.acme'), 'attempts store hashes, not addresses or names');
-check(tylilo_client_safe_next('/arcade/') === '/arcade/' && tylilo_client_safe_next('//evil.test/') === '/client/' && tylilo_client_safe_next('/admin/') === '/client/' && tylilo_client_safe_next('https://x.test') === '/client/' && tylilo_client_safe_next('/api/roadmap.php') === '/client/', 'only safe local return paths are used after sign-in');
+check(tylilo_client_safe_next('/privacy') === '/privacy' && tylilo_client_safe_next('/arcade/') === '/client/' && tylilo_client_safe_next('/beta/x') === '/client/' && tylilo_client_safe_next('//evil.test/') === '/client/' && tylilo_client_safe_next('/admin/') === '/client/' && tylilo_client_safe_next('https://x.test') === '/client/' && tylilo_client_safe_next('/api/roadmap.php') === '/client/', 'only safe local return paths are used after sign-in');
 
 // Gate routing.
 $route = static fn (string $u): string => tylilo_client_gate_route($u, $root)['type'];
-check($route('/') === 'php' && $route('/privacy') === 'php' && $route('/arcade/') === 'php', 'public pages route to PHP');
+check($route('/') === 'php' && $route('/privacy') === 'php' && $route('/inquiry') === 'php', 'public pages route to PHP');
+foreach (['/arcade', '/arcade/', '/Arcade/', '/arcade/index.php', '/arcade/index.html', '/arcade/early.php', '/arcade/solitaire/', '/arcade/solitaire', '/arcade/crash-cars/index.html', '/arcade/red-rain/game.js', '/arcade.html', '/beta', '/beta/', '/beta/x/index.html'] as $arc) {
+    $r = tylilo_client_gate_route($arc, $root);
+    check($r['type'] === 'deny' && ($r['reason'] ?? '') === 'arcade', 'client accounts have no Arcade access: ' . $arc);
+}
 check($route('/assets/css/styles.css') === 'static', 'assets are served as files');
 foreach (['/admin/', '/admin/clients.php', '/api/roadmap.php', '/api/scores.php', '/includes/clients.php', '/config.php', '/router.php', '/.htpasswd', '/.htaccess', '/data/clients.json', '/tests/clients-test.php', '/beta/x', '/%2e%2e/etc/passwd', '/arcade/../config.php'] as $deny) {
     check($route($deny) === 'deny', 'the gate refuses ' . $deny);
@@ -305,6 +309,26 @@ foreach (['/admin/', '/admin/clients.php', '/api/roadmap.php', '/api/scores.php'
     [$s, $body] = http('GET', $path, $client);
     check(in_array($s, [403, 401], true) && !str_contains($body, 'Acme'), 'a client session cannot open ' . $path);
 }
+// No Arcade for client accounts: pages, games, beta, and the scores API are refused, and no Arcade links show.
+[$s, $body] = http('GET', '/', $client);
+check(!str_contains($body, 'href="/arcade') && !str_contains($body, 'UDLR Arcade') && !str_contains($body, 'site.webmanifest') && !str_contains($body, 'href="/admin/"'), 'client sessions see no Arcade or admin sign-in links');
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, 'Welcome') && !str_contains($body, 'href="/arcade') && !str_contains($body, 'UDLR Arcade') && !str_contains($body, 'site.webmanifest'), 'the client welcome page has no Arcade links');
+foreach (['/arcade/', '/arcade', '/arcade/solitaire/', '/arcade/red-rain/', '/arcade/crash-cars/', '/beta/', '/api/scores.php'] as $path) {
+    [$s, $body] = http('GET', $path, $client);
+    check($s === 403 && !str_contains($body, '<canvas'), 'a client session gets 403 for ' . $path);
+}
+[$s, $body] = http('GET', '/arcade/', $client);
+check(str_contains($body, 'Arcade isn’t part of client accounts') && str_contains($body, 'href="/client/"'), 'the Arcade refusal explains itself and links back to the account');
+[$s] = http('POST', '/api/scores.php', $client, ['game' => 'solitaire', 'score' => '1']);
+check($s === 403, 'a client session cannot post scores');
+// Basic auth users keep full access.
+[$s, $body] = http('GET', '/', [], [], $basic);
+check($s === 200 && str_contains($body, 'href="/arcade/"'), 'Basic auth users still see the Arcade link');
+[$s] = http('GET', '/arcade/', [], [], $basic);
+check($s === 200, 'Basic auth users can still open the Arcade');
+[$s] = http('GET', '/arcade/', $client, [], $basic);
+check($s === 200, 'Basic auth wins over a client cookie (ryan and client logins keep full access)');
 [$s, $body] = http('GET', '/admin/clients.php', $client + $ryanJar);
 check($s === 403 && !str_contains($body, 'Add client'), 'a client cookie plus an admin session cookie still cannot open the admin without Basic auth');
 
@@ -317,11 +341,11 @@ $client = jar($client, $set);
 check($s === 303, 'the old session no longer opens the site after signing out');
 foreach (['danar', 'DANA@example.com'] as $ident) {
     $j = [];
-    [$s, $body, , $set] = http('GET', '/client/?next=%2Farcade%2F');
+    [$s, $body, , $set] = http('GET', '/client/?next=%2Fprivacy');
     $j = jar($j, $set);
-    [$s, , $h, $set] = http('POST', '/client/', $j, ['csrf' => csrf_from($body), 'identifier' => $ident, 'password' => 'a good long password', 'next' => '/arcade/']);
+    [$s, , $h, $set] = http('POST', '/client/', $j, ['csrf' => csrf_from($body), 'identifier' => $ident, 'password' => 'a good long password', 'next' => '/privacy']);
     $j = jar($j, $set);
-    check($s === 303 && ($h['location'] ?? '') === '/arcade/' && ($j['tylilo_client'] ?? '') !== $firstSession && ($j['tylilo_client'] ?? '') !== '', 'sign in with ' . $ident . ' gives a new session and returns to the page');
+    check($s === 303 && ($h['location'] ?? '') === '/privacy' && ($j['tylilo_client'] ?? '') !== $firstSession && ($j['tylilo_client'] ?? '') !== '', 'sign in with ' . $ident . ' gives a new session and returns to the page');
     $client = $j;
 }
 [$s, $body, , $set] = http('GET', '/client/');

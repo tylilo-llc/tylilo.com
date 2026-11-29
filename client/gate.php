@@ -13,9 +13,6 @@ define('TYLILO_SEND_HEADERS', false);
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_once dirname(__DIR__) . '/includes/clients.php';
 require_once dirname(__DIR__) . '/includes/client-gate.php';
-if (is_file(dirname(__DIR__) . '/includes/beta-arcade.php')) {
-    require_once dirname(__DIR__) . '/includes/beta-arcade.php';
-}
 
 $tyliloGateMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $tyliloGateQuery = is_string($_SERVER['QUERY_STRING'] ?? null) ? (string) $_SERVER['QUERY_STRING'] : '';
@@ -43,6 +40,10 @@ if ($tyliloGateClient === null) {
 if ($tyliloGateRoute['type'] === 'deny') {
     tylilo_send_core_headers();
     http_response_code(403);
+    if (($tyliloGateRoute['reason'] ?? '') === 'arcade') {
+        tylilo_client_layout('Not available', '<div class="card" role="alert"><h2>The Arcade isn’t part of client accounts</h2><p>Your client account covers Tylilo, LLC’s consulting and business pages on the preview.</p><p><a href="/">Go to the preview home page</a> or <a href="/client/">your account</a>.</p></div>', $tyliloGateClient);
+        exit;
+    }
     tylilo_client_layout('Not available', '<div class="card" role="alert"><h2>Client accounts can’t open this page</h2><p>This part of the preview is for the Tylilo team only.</p><p><a href="/">Go to the preview home page</a> or <a href="/client/">your account</a>.</p></div>', $tyliloGateClient);
     exit;
 }
@@ -77,8 +78,6 @@ $_SERVER['SCRIPT_FILENAME'] = $tyliloGateFile;
 $_SERVER['SCRIPT_NAME'] = $tyliloGateRel;
 $_SERVER['PHP_SELF'] = $tyliloGateRel;
 chdir(dirname($tyliloGateFile));
-if (basename($tyliloGateFile) !== 'early.php' && !preg_match('#^/arcade/[a-z0-9-]+/index\.php$#', $tyliloGateRel)) {
-    tylilo_send_core_headers();
-}
+tylilo_send_core_headers();
 unset($tyliloGateMethod, $tyliloGateQuery, $tyliloGateUri, $tyliloGateRoute, $tyliloGateClient, $tyliloGateKey, $tyliloGateValue, $tyliloGateRel);
 require $tyliloGateFile;
