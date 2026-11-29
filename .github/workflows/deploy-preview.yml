@@ -791,7 +791,7 @@ jobs:
               exit 1
             fi
           else
-            echo "No client login is configured (PREVIEW_CLIENT_PASSWORD is not set)."
+            echo "No client login is configured (PREVIEW_CLIENT_PASSWORD is not set, or is shorter than 12 characters)."
           fi
 
           cfg=$(mktemp)
