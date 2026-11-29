@@ -10,7 +10,9 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 $nonce = tylilo_e($cspNonce);
 ?>
     <div class="top">
-<?php if (!tylilo_request_is_admin()): ?>
+<?php if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()): ?>
+      <a class="wordmark" href="/client/" aria-label="Tylilo client account"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
+<?php elseif (!tylilo_request_is_admin()): ?>
       <a class="wordmark" href="/" aria-label="Tylilo, home"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
       <nav class="site-nav" aria-label="Primary">
         <a href="/#consulting">Consulting</a>
@@ -19,6 +21,9 @@ $nonce = tylilo_e($cspNonce);
         <a href="/#contact">Contact</a>
         <a class="nav-cta" href="/inquiry"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/inquiry'): ?> aria-current="page"<?php endif; ?>>Start an inquiry</a>
       </nav>
+<?php if (defined('TYLILO_CLIENT_VIEW')): ?>
+      <p class="client-view-note"><a href="/client/">Client account<?= TYLILO_CLIENT_VIEW !== '' ? ': ' . tylilo_e(TYLILO_CLIENT_VIEW) : '' ?></a></p>
+<?php endif; ?>
 <?php else: ?>
       <a class="wordmark" href="/" aria-label="Tylilo, home"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
 <?php endif; ?>

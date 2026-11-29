@@ -150,7 +150,15 @@ if ($selected !== null) {
     foreach ($statuses as $value => $label) {
         $html .= '<option value="' . tylilo_e($value) . '"' . ($p['status'] === $value ? ' selected' : '') . '>' . tylilo_e($label) . '</option>';
     }
-    $html .= '</select><button type="submit">Save status</button></form></div>';
+    $html .= '</select><button type="submit">Save status</button></form>';
+    if (tylilo_admin_can($me, 'clients')) {
+        require_once dirname(__DIR__) . '/includes/clients.php';
+        $clientId = tylilo_client_id_for_email((string) $p['email']);
+        $html .= $clientId > 0
+            ? '<p><a href="/admin/clients.php?id=' . $clientId . '">View this client</a></p>'
+            : '<p><a class="btn" href="/admin/clients.php?new=1&amp;from=contact&amp;ref=' . tylilo_e($cid) . '">Make a client</a></p>';
+    }
+    $html .= '</div>';
 
     $html .= '<div class="card"><h2>Private notes</h2>';
     $html .= '<form method="post" action="/admin/contacts.php?c=' . tylilo_e($cid) . '">'

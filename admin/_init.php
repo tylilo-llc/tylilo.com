@@ -38,6 +38,9 @@ function tylilo_admin_menu_groups(array $user): array
     if (tylilo_admin_can($user, 'contacts.view')) {
         $consulting[] = ['/admin/contacts.php', 'Contacts'];
     }
+    if (tylilo_admin_can($user, 'clients')) {
+        $consulting[] = ['/admin/clients.php', 'Clients'];
+    }
     if ($consulting !== []) {
         $groups[] = ['id' => 'consulting', 'label' => 'Consulting', 'links' => $consulting, 'logout' => false];
     }
@@ -210,9 +213,22 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
             }
             $actions[] = ['/admin/inquiries.php', 'View inquiries', $unread];
         }
+        if (tylilo_admin_can($user, 'clients')) {
+            $clientCount = 0;
+            try {
+                require_once dirname(__DIR__) . '/includes/clients.php';
+                $clientCount = count(tylilo_clients_read()['clients']);
+            } catch (Throwable $e) {
+                $clientCount = 0;
+            }
+            $body .= '<p>' . ($clientCount === 0 ? 'No clients yet.' : ($clientCount === 1 ? '1 client.' : $clientCount . ' clients.')) . '</p>';
+        }
         if (tylilo_admin_can($user, 'contacts.view')) {
             $body .= '<p>' . ($people === 0 ? 'No contact profiles yet.' : ($people === 1 ? '1 person in Contacts.' : $people . ' people in Contacts.')) . '</p>';
             $actions[] = ['/admin/contacts.php', 'View contacts'];
+        }
+        if (tylilo_admin_can($user, 'clients')) {
+            $actions[] = ['/admin/clients.php', 'View clients'];
         }
     } elseif ($id === 'software') {
         $body = '<p>Castmaker and other tools will appear here.</p>';

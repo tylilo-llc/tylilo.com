@@ -5,7 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/includes/bootstrap.php';
 
 $pageTitle = 'Privacy — Tylilo';
-$pageDescription = 'What tylilo.com collects: the contact and inquiry forms, one session cookie, settings the browser keeps on your device, and names saved to the arcade leaderboard.';
+$pageDescription = 'What tylilo.com collects: the contact and inquiry forms, client accounts, essential session cookies, settings the browser keeps on your device, and names saved to the arcade leaderboard.';
 $pageCanonical = TYLILO_URL . '/privacy';
 $pageRobots = 'index, follow';
 
@@ -32,7 +32,7 @@ require __DIR__ . '/includes/head.php';
       <article class="card about-card prose">
         <p class="kicker">Privacy</p>
         <h1>Privacy</h1>
-        <p><strong>Effective date:</strong> November 28, 2026<br><strong>Last updated:</strong> November 28, 2026</p>
+        <p><strong>Effective date:</strong> November 29, 2026<br><strong>Last updated:</strong> November 29, 2026</p>
         <p>Tylilo, LLC (“Tylilo”) runs <a href="/">tylilo.com</a>. This page says what the site actually does with information. It is short on purpose.</p>
 
         <h2 id="summary">What we collect and who receives it</h2>
@@ -40,6 +40,7 @@ require __DIR__ . '/includes/head.php';
         <ul>
           <li><strong>Contact form:</strong> your name, email address, and message. Sent by email to us through our email provider.</li>
           <li><strong>Consulting inquiry form:</strong> your name, email address, and the answers you choose to give about your business, such as its name, website, general location, stage, size, and goals. Kept in our private storage and sent by email to us and to you through our email provider.</li>
+          <li><strong>Client accounts:</strong> for clients we invite, the client’s name and company, the main contact’s name, email address, and phone number, the username they choose, a password hash, and sign-in records. Kept in our private storage. Invite and reset emails go through our email provider.</li>
           <li><strong>Team accounts:</strong> a username, a password hash, and the notes and activity of people the owner invites. Kept in our private storage.</li>
           <li><strong>Arcade leaderboard:</strong> the name you choose and your score, plus a hash of your network address used only to limit repeats.</li>
           <li><strong>Spam checks:</strong> Cloudflare Turnstile receives signals such as your IP address and browser type to tell people from bots.</li>
@@ -50,6 +51,7 @@ require __DIR__ . '/includes/head.php';
         <p>In short: the site sets no advertising or tracking cookies. It uses only first-party storage that the site needs or that remembers your own choices, and Cloudflare Turnstile on the forms.</p>
         <ul>
           <li><strong>Essential:</strong> one session cookie, <code>tylilo</code>, that protects the forms and keeps the admin sign-in. It ends when you close the browser.</li>
+          <li><strong>Client sign-in (clients only):</strong> <code>tylilo_client</code> keeps a client signed in, and <code>tylilo_client_csrf</code> protects the client sign-in forms. Both are first-party, HttpOnly, and end when you close the browser or sign out. They are set only on the client account pages.</li>
           <li><strong>Preferences:</strong> your theme choice, and arcade settings and high scores, saved in this browser’s local storage. They stay on your device.</li>
           <li><strong>Spam check:</strong> Cloudflare Turnstile runs on the forms and may use its own storage to tell people from bots. We do not use it for advertising.</li>
         </ul>
@@ -80,6 +82,14 @@ require __DIR__ . '/includes/head.php';
         <p>Signing in at the private admin area uses that same cookie so the browser stays signed in. The cookie is necessary for the login. There is no public sign-up. A team account is created only when someone opens an invite from the owner.</p>
         <p>The inquiry form uses that same cookie in the same way. That cookie exists so the contact form can tell a real visit from a forged or repeated one. It is not a tracking cookie. The site does not set advertising cookies.</p>
 
+        <h2 id="client-accounts">Client accounts</h2>
+        <p>Tylilo, LLC can give the clients we work with a client account. There is no public sign-up: we create the client record ourselves, and an account exists only after we invite you. We are testing client accounts on our preview site first.</p>
+        <p><strong>What we store and why.</strong> To run your account and our work together, we keep the client name and company, the main contact’s name, email address, and phone number, the status of our work, where the client came from (for example the inquiry you sent), who on our side looks after you, a start date, tags, and our own private notes. You never see our private notes. When you set up your account you choose a username and a password, and you can check your name and phone. We store the username and a hash of the password made with a standard one-way method, never the password itself. We cannot see your password.</p>
+        <p><strong>Invite and reset links.</strong> The invite link works once and expires after 7 days. A password reset link works once and expires after 1 hour. We store only a fingerprint (hash) of each link, not the link itself. These emails are sent through our email provider.</p>
+        <p><strong>Sign-in data.</strong> We keep when the invite was sent, when the account was set up, and the time of your last sign-in. While you are signed in, we keep a hash of your session token with its start time and last use, so we can sign you out after 2 hours without use or 12 hours after sign-in. To stop password guessing, we keep failed sign-in and reset attempts for up to 1 hour as keyed hashes of the network address and the name typed, not the address or name itself. We record changes to your client record, and account setup and password resets, in our private activity log.</p>
+        <p><strong>Who can see it.</strong> Only Tylilo, LLC and team members the owner gives the Clients permission. A client account can never open our admin tools or APIs. We can turn sign-in off at any time, which signs you out at once.</p>
+        <p><strong>How long we keep it.</strong> For as long as we work together, and after that until you or we ask for it to be deleted. To see what we hold, correct it, or have your client account and record deleted, email <a href="mailto:ryan@tylilo.com">ryan@tylilo.com</a>. Deleting removes the client record, the login, any open links, and its history.</p>
+
         <h2>Team accounts</h2>
         <p>People who help run the site can sign in. There is no public sign-up. The owner can invite someone with a one-time link that works once and expires after 7 days. The owner can also make a one-time password reset link. We store a hash of that link, not the link itself. It expires after 24 hours. When it is used we mark the hash used, and when a newer link is created the older unused one is deleted. We store the username, a password hash, optional authenticator-app setup, the permissions the owner chose, private notes and to-dos, game feedback, ideas, comments, one vote per person on an idea, an optional sketch stored in private storage and shown only to signed-in people who can open Ideas, and an activity log of who did what and when. That stays in the site’s private storage. It is not shown on the public pages. The owner can see team members’ notes and to-dos. The owner’s own notes and to-dos stay private. Early games, labeled Alpha or Beta (today Crash Cars, Jumpy Jumperton and Starbase Defender, all Alpha), are listed on the Arcade under Alpha/Beta Games only when the owner chooses to show them, and the owner can show or hide each one at any time from the admin Alpha/Beta tab. A hidden early game is not publicly reachable. It can be opened only by signed-in people the owner allows. Feedback about an early game stays in that same private storage and is tagged with the game version. Feedback can include optional attached files, such as screenshots, short videos, PDFs, or logs. We store those files in the same private storage, along with the original file name. They are shown only to the person who sent the feedback and to the owner. The signed-in player for those games does not let them call this site, including the leaderboard.</p>
 
@@ -100,12 +110,13 @@ require __DIR__ . '/includes/head.php';
         <p>The site is hosted on HostM. Like most web hosts, their servers may keep ordinary access logs, such as an IP address, browser type, and the time of a visit. This site’s pages do not turn on a separate analytics log.</p>
 
         <h2 id="review">Reviewing or changing your information</h2>
-        <p>You can ask what we have from a message or inquiry you sent or from a name on the leaderboard, ask us to correct it, or ask us to delete it. Email <a href="mailto:ryan@tylilo.com">ryan@tylilo.com</a> or use the <a href="/#contact">contact form</a>. We may ask you to confirm the email address you used so we give the information only to you.</p>
+        <p>You can ask what we have from a message or inquiry you sent, from your client account, or from a name on the leaderboard, ask us to correct it, or ask us to delete it. Email <a href="mailto:ryan@tylilo.com">ryan@tylilo.com</a> or use the <a href="/#contact">contact form</a>. We may ask you to confirm the email address you used so we give the information only to you.</p>
         <p>Anyone can make these requests, wherever they live. We do not sell personal information.</p>
         <p>This site is not directed at children under 13, and we do not knowingly collect information from them.</p>
 
         <h2>Changes</h2>
         <p>If this page changes, the new version will be posted here, the effective date and “last updated” date at the top will change, and we will add a note below saying what changed. If a change is significant, we will also put a notice on the site’s home page or the inquiry form for a while.</p>
+        <p><strong>November 29, 2026:</strong> added client accounts: what we store for clients we invite, the client sign-in cookies, invite and reset links, sign-in records, and how to ask for a client account to be deleted.</p>
         <p><strong>November 28, 2026:</strong> added how we keep and delete consulting inquiry answers, the private record we keep about people who send inquiries, how we respond to Do Not Track, and a summary of cookies and local storage. Later the same day: clarified that removing one inquiry from our records does not, by itself, delete your profile or our notes. A request from you still deletes both. Later the same day: Crash Cars 2.4 beta no longer contacts radio or stream services and no longer writes radio-station data. It still stores settings under <code>crashcars.settings.v1</code>, and still loads 3D code from jsDelivr and fonts from Google Fonts. Later the same day: Pop Spiral stores <code>udlr_splash_seen_pop-spiral</code> = <code>1</code> once its intro splash has been shown, or a first-party cookie with the same name if local storage is unavailable (one year, path /, SameSite=Lax). Later the same day: Crash Cars is listed on the public Arcade under Alpha/Beta Games, and can be shown or hidden from the admin Alpha/Beta tab. Later the same day: Crash Cars, Jumpy Jumperton, and Starbase Defender are labeled Alpha, and their stage can be changed from the admin Alpha/Beta tab. Crash Cars 2.4.1 and Jumpy Jumperton 1.6 are the current admin builds.</p>
       </article>
     </div>
@@ -117,7 +128,7 @@ require __DIR__ . '/includes/head.php';
         'name' => 'Privacy',
         'url' => TYLILO_URL . '/privacy',
         'description' => $pageDescription,
-        'dateModified' => '2026-11-28',
+        'dateModified' => '2026-11-29',
         'isPartOf' => [
             '@type' => 'WebSite',
             'name' => TYLILO_SITE_NAME,

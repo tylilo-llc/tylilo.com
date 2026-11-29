@@ -683,6 +683,27 @@ jobs:
             exit 1
           fi
 
+          # Clients: the client sign-in page opens without Basic auth, a made-up
+          # client cookie does not open the site, and the admin and API stay shut.
+          code_csign=$(curl -k --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 20 --max-time 20 https://preview.tylilo.com/client/ || true)
+          fake_cookie="tylilo_client=$(openssl rand -hex 24)"
+          code_cfake=$(curl -k --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --cookie "$fake_cookie" --connect-timeout 20 --max-time 20 https://preview.tylilo.com/ || true)
+          code_cadmin=$(curl -k --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --cookie "$fake_cookie" --connect-timeout 20 --max-time 20 https://preview.tylilo.com/admin/ || true)
+          code_capi=$(curl -k --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --cookie "$fake_cookie" --connect-timeout 20 --max-time 20 https://preview.tylilo.com/api/roadmap.php || true)
+          echo "Client sign-in without a password: HTTP ${code_csign}; with a made-up client cookie: home HTTP ${code_cfake}, admin HTTP ${code_cadmin}, API HTTP ${code_capi}"
+          if [ "$code_csign" != "200" ]; then
+            echo "The client sign-in page did not open without Basic auth."
+            exit 1
+          fi
+          if [ "$code_cfake" = "200" ] || [ "$code_cadmin" = "200" ] || [ "$code_capi" = "200" ]; then
+            echo "A made-up client cookie opened the preview, the admin, or the API."
+            exit 1
+          fi
+
           umask 077
           robots=$(mktemp)
           headers=$(mktemp)

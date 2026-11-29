@@ -1,5 +1,14 @@
-# Client sign-in pages are reachable without the preview Basic auth.
-# (LiteSpeed honors Satisfy Any here; Require env/expr are not supported.)
+# Client account pages (sign in, invite setup, password reset, and the
+# signed-in client gate) must be reachable on preview.tylilo.com without the
+# preview's HTTP Basic auth. LiteSpeed honors Satisfy Any here; it does not
+# support "Require env" or "Require expr". On tylilo.com this changes nothing.
+DirectoryIndex index.php
+Options -Indexes
 Order allow,deny
 Allow from all
 Satisfy Any
+
+<FilesMatch "\.(json|md|txt|inc)$">
+  Order allow,deny
+  Deny from all
+</FilesMatch>

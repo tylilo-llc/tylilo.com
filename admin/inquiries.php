@@ -226,6 +226,13 @@ if (is_array($open)) {
     if ($canContacts && $email !== '') {
         $html .= '<p><a href="/admin/contacts.php?c=' . tylilo_e(tylilo_contact_id_for_email($email)) . '">View this person&rsquo;s profile</a></p>';
     }
+    if ($email !== '' && tylilo_admin_can($me, 'clients')) {
+        require_once dirname(__DIR__) . '/includes/clients.php';
+        $clientId = tylilo_client_id_for_email($email);
+        $html .= $clientId > 0
+            ? '<p><a href="/admin/clients.php?id=' . $clientId . '">View this client</a></p>'
+            : '<p><a class="btn" href="/admin/clients.php?new=1&amp;from=inquiry&amp;ref=' . $id . '">Make a client<span class="visually-hidden"> from inquiry ' . $id . '</span></a></p>';
+    }
     $html .= '<div class="inq-admin-fit"><p><strong>Suggested fit (private):</strong> ' . tylilo_e($fit) . '</p>';
     if ($reasons !== []) {
         $html .= '<ul>';
