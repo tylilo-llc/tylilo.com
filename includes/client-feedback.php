@@ -288,6 +288,8 @@ function tylilo_client_feedback_create(array $current, array $clean, array $atta
     });
     if ($newId > 0) {
         tylilo_client_activity(0, 'client:' . (string) ($account['username'] ?? ''), 'client-feedback', 'Client #' . $clientId . ' sent feedback #' . $newId);
+        require_once __DIR__ . '/notify.php';
+        tylilo_notify_client_feedback($newId, $client, tylilo_client_feedback_types()[$clean['type']], tylilo_client_feedback_page_label($clean['page']));
     }
 
     return [$newId, $error];

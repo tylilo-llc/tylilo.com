@@ -79,5 +79,7 @@ if (!$sent) {
 }
 
 tylilo_note_message_sent();
+require_once __DIR__ . '/includes/notify.php';
+tylilo_notify_contact();
 unset($_SESSION['csrf']);
 $redirect(['success' => true, 'errors' => [], 'old' => []]);

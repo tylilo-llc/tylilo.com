@@ -1081,6 +1081,8 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
             return ['ok' => false, 'status' => 422, 'error' => 'The item was not saved.', 'fields' => $errors] + $meta;
         }
         $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . tylilo_roadmap_statuses()[$item['status']] . ')', $by);
+        require_once __DIR__ . '/notify.php';
+        tylilo_notify_roadmap_item($item, $by);
 
         return ['ok' => true, 'status' => 201, 'item' => tylilo_roadmap_api_item($item)];
     }

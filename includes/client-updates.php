@@ -403,8 +403,8 @@ function tylilo_client_set_updates(int $id, bool $on, array $actor): bool
 function tylilo_client_set_updates_optout(int $accountId, bool $optout): bool
 {
     $done = false;
-    tylilo_clients_with(static function (array $data) use ($accountId, $optout, &$done): array {
-        $clientId = 0;
+    $clientId = 0;
+    tylilo_clients_with(static function (array $data) use ($accountId, $optout, &$done, &$clientId): array {
         foreach ($data['accounts'] as &$account) {
             if ((int) $account['id'] === $accountId) {
                 $account['updates_optout'] = $optout ? 1 : 0;
@@ -419,6 +419,10 @@ function tylilo_client_set_updates_optout(int $accountId, bool $optout): bool
 
         return $data;
     });
+    if ($done && $optout && $clientId > 0) {
+        require_once __DIR__ . '/notify.php';
+        tylilo_notify_client_optout($clientId, tylilo_notify_client_label_by_id($clientId));
+    }
 
     return $done;
 }

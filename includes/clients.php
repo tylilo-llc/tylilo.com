@@ -957,6 +957,8 @@ function tylilo_client_complete_setup(string $token, array $in): array
     });
     if ($errors === [] && $accountId > 0) {
         tylilo_client_activity(0, 'client:' . $username, 'client-setup', 'Client #' . $clientId . ' set up their account');
+        require_once __DIR__ . '/notify.php';
+        tylilo_notify_client_setup($clientId, tylilo_notify_client_label_by_id($clientId));
     }
 
     return ['ok' => $errors === [] && $accountId > 0, 'errors' => $errors, 'account_id' => $accountId];
@@ -1058,7 +1060,8 @@ function tylilo_client_authenticate(string $identifier, string $password, string
     // A dummy hash keeps the timing similar when no account matches.
     static $dummy = null;
     $dummy ??= password_hash('tylilo-client-dummy-password', PASSWORD_DEFAULT);
-    tylilo_clients_with(static function (array $data) use ($key, $password, $ip, $now, $dummy, &$result): array {
+    $lockedNow = false;
+    tylilo_clients_with(static function (array $data) use ($key, $password, $ip, $now, $dummy, &$result, &$lockedNow): array {
         $ipHash = tylilo_client_ip_hash($ip, (string) $data['keys']['ip']);
         if (tylilo_client_locked($data, $ipHash, $key, $now)) {
             $result['error'] = 'Too many sign-in attempts. Wait 15 minutes, then try again, or reset your password.';
@@ -1079,6 +1082,8 @@ function tylilo_client_authenticate(string $identifier, string $password, string
         $verified = password_verify($password, $hash) && $match !== null;
         tylilo_client_note_attempt($data, $ipHash, $key, $verified, $now);
         if (!$verified) {
+            $lockedNow = tylilo_client_locked($data, $ipHash, $key, $now);
+
             return $data;
         }
         $account = $data['accounts'][$match];
@@ -1095,6 +1100,10 @@ function tylilo_client_authenticate(string $identifier, string $password, string
 
         return $data;
     });
+    if ($lockedNow) {
+        require_once __DIR__ . '/notify.php';
+        tylilo_notify_lockout('client');
+    }
 
     return $result;
 }

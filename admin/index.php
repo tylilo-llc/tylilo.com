@@ -62,6 +62,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $account = tylilo_admin_user_by_name($username);
             $ok = is_array($account) && password_verify($password, (string) $account['password_hash']);
             tylilo_admin_note_attempt($ipHash, $username, $ok, time());
+            if (!$ok && tylilo_admin_locked($ipHash, $username, time())) {
+                require_once dirname(__DIR__) . '/includes/notify.php';
+                tylilo_notify_lockout('admin');
+            }
             if (!$ok || !is_array($account)) {
                 $error = 'That username or password was not accepted.';
             } elseif ((int) ($account['disabled'] ?? 0) === 1) {

@@ -183,6 +183,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 [$item, $errors] = tylilo_roadmap_create($input, $myName);
                 if ($item !== null) {
                     $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . $statuses[$item['status']] . ')');
+                    require_once dirname(__DIR__) . '/includes/notify.php';
+                    tylilo_notify_roadmap_item($item, $myName, (int) $me['id']);
                     if ($fromFeedback !== null) {
                         tylilo_client_feedback_set_roadmap((int) $fromFeedback['id'], (int) $item['id'], (string) $item['title'], $myName);
                         $alsoDone = ($_POST['feedback_done'] ?? '') === '1' && (int) $fromFeedback['resolved'] !== 1;

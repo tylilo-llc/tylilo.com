@@ -65,6 +65,7 @@ function tylilo_admin_menu_groups(array $user): array
         $site[] = ['/admin/todos.php', 'To-dos'];
     }
     $site[] = ['/admin/settings.php', 'Settings'];
+    $site[] = ['/admin/notifications.php', 'Notifications'];
     $groups[] = ['id' => 'site', 'label' => 'Site', 'links' => $site, 'logout' => false];
 
     // Software sits directly below Site, and Arcade is last.
