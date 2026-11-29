@@ -580,6 +580,7 @@ check($s === 303 && $upd > 0 && tylilo_client_update_get($upd)['items'] === ['Yo
 [$s, $body] = http('GET', '/admin/client-updates.php?id=' . $upd, $ryanJar, [], $basic);
 check(str_contains($body, 'Email preview') && str_contains($body, '[Preview] What’s new in your client account: Feedback and What’s new') && str_contains($body, '- You can comment on any page') && str_contains($body, '&lt;b&gt;here&lt;/b&gt;'), 'the admin previews the email, escaped');
 check(str_contains($body, 'dana@example.com') && str_contains($body, 'Send 1 email') && str_contains($body, 'turned off in admin'), 'the preview lists who gets it and who is skipped, and why');
+check(!str_contains($body, '<details><summary>Not sent') && str_contains($body, 'class="client-update-skip"') && str_contains($body, '#client-updates">Turn update emails on</a>'), 'skipped clients show inline with a fix link');
 [$s, , $h] = http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body, 'client-update-send'), 'action' => 'send', 'id' => (string) $upd], $basic);
 check($s === 303 && str_contains($h['location'] ?? '', 'confirm=1') && !is_file($mailSink), 'without the confirm box nothing is sent');
 [$s, , $h] = http('POST', '/admin/client-updates.php', $ryanJar, ['csrf' => csrf_from($body, 'client-update-send'), 'action' => 'send', 'id' => (string) $upd, 'confirm' => 'yes'], $basic);
@@ -617,6 +618,37 @@ check(tylilo_client_updates_skip_reason(tylilo_client_get($dana)['client'], tyli
 [$s, $body] = http('GET', '/client/updates.php', $client);
 http('POST', '/client/updates.php', $client, ['csrf' => csrf_from($body, 'update-emails'), 'emails' => 'on']);
 check((int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_optout'] === 0, 'and back on');
+// Client area navigation.
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, '<nav class="client-nav" aria-label="Client account">') && str_contains($body, '<a href="/client/" aria-current="page">Account home</a>'), 'the account home has the client nav with the current page marked');
+check(str_contains($body, 'href="/client/updates.php">What’s new</a>') && str_contains($body, 'href="/client/account.php">Your details</a>') && str_contains($body, 'action="/client/logout.php"') && str_contains($body, 'class="client-dash"'), 'the nav and dashboard link to each area, with sign out');
+check(strpos($body, 'class="skip-link" href="#main"') < strpos($body, '<nav class="client-nav"') && !str_contains($body, '/arcade'), 'the skip link comes before the nav, and there is no Arcade link');
+check(str_contains($body, 'href="/assets/contact/Tylilo-LLC.vcf" type="text/vcard" aria-label="Contact card for Tylilo, LLC">Contact card</a>') && !str_contains($body, '>Email Tylilo, LLC<'), 'the client footer offers the contact card');
+sleep(1);
+tylilo_client_update_save(0, ['title' => 'Nav test', 'items' => ['x'], 'significant' => 0, 'published' => 1], ['username' => 'ryan']);
+[$s, $body] = http('GET', '/client/feedback.php', $client);
+check(str_contains($body, 'class="client-nav-badge">') && str_contains($body, '<a href="/client/feedback.php" aria-current="page">Feedback</a>') && str_contains($body, '<nav class="client-crumbs" aria-label="Breadcrumb">'), 'subpages mark the current page, show a breadcrumb, and an unseen badge');
+http('GET', '/client/updates.php', $client);
+[$s, $body] = http('GET', '/client/', $client);
+check(!str_contains($body, 'class="client-nav-badge"'), 'opening What’s new clears the badge');
+[$s, $body] = http('GET', '/client/account.php', $client);
+check($s === 200 && str_contains($body, 'DanaR') && str_contains($body, 'Change your password') && str_contains($body, '<a href="/client/account.php" aria-current="page">Your details</a>'), 'Your details shows the account and a password form');
+[$s, $body] = http('POST', '/client/account.php', $client, ['csrf' => csrf_from($body, 'password-title'), 'current_password' => 'wrong password here', 'new_password' => 'another long password', 'new_password_again' => 'another long password']);
+check($s === 200 && str_contains($body, 'That is not your current password.') && str_contains($body, 'aria-invalid="true"'), 'a wrong current password is refused with a field error');
+[$s, $body] = http('GET', '/client/account.php', $client);
+[$s, , $h] = http('POST', '/client/account.php', $client, ['csrf' => csrf_from($body, 'password-title'), 'current_password' => 'a good long password', 'new_password' => 'another long password', 'new_password_again' => 'another long password']);
+check($s === 303 && str_contains($h['location'] ?? '', 'password=1'), 'the password change is saved');
+[$s, $body] = http('GET', '/client/', $client);
+check($s === 200 && str_contains($body, 'client-nav'), 'the current session stays signed in after a password change');
+check(tylilo_client_authenticate('DanaR', 'another long password', '198.51.100.7')['ok'], 'the new password works');
+[$s, $body] = http('GET', '/client/account.php', $client);
+http('POST', '/client/account.php', $client, ['csrf' => csrf_from($body, 'password-title'), 'current_password' => 'another long password', 'new_password' => 'a good long password', 'new_password_again' => 'a good long password']);
+[$s, $body, $h] = http('GET', '/assets/contact/Tylilo-LLC.vcf', $client);
+check($s === 200 && str_starts_with($body, "BEGIN:VCARD\r\nVERSION:3.0\r\n") && str_contains($body, 'ORG:Tylilo\, LLC') && str_contains($body, 'EMAIL;TYPE=INTERNET,WORK,PREF:ryan@tylilo.com') && str_contains($body, 'URL;TYPE=WORK:https://tylilo.com'), 'the contact card is a vCard for Tylilo, LLC');
+check(str_starts_with($h['content-type'] ?? '', 'text/vcard') && str_contains($h['content-disposition'] ?? '', 'inline; filename="Tylilo-LLC.vcf"'), 'the contact card is served as text/vcard, inline');
+check(!preg_match('/^TEL|^ADR/m', $body), 'the contact card has no phone or address');
+[$s, $pub] = http('GET', '/privacy', $client);
+check(str_contains($pub, '<a class="client-view-back" href="/client/">Back to your account</a>'), 'public pages offer Back to your account');
 [$s] = http('GET', '/client/updates.php');
 check($s === 303, 'What’s new needs a client session');
 // Admin per-client switch, and hidden updates.

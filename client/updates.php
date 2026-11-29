@@ -24,6 +24,9 @@ if (tylilo_client_is_post()) {
     }
 }
 $current = tylilo_client_current() ?? $current;
+if (!tylilo_client_is_post()) {
+    tylilo_client_mark_updates_seen($accountId);
+}
 $optedOut = (int) ($current['account']['updates_optout'] ?? 0) === 1;
 $allowed = tylilo_client_updates_allowed($current['client']);
 

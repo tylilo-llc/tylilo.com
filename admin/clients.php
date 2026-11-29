@@ -360,7 +360,7 @@ if (isset($_GET['id'])) {
     $html .= '<p><a class="btn" href="/admin/clients.php?id=' . $id . '&amp;edit=1">Edit client</a></p></div>';
 
     // Sign-in panel.
-    $html .= '<div class="card client-login"><h2>Client sign-in</h2>';
+    $html .= '<div class="card client-login" id="client-signin"><h2>Client sign-in</h2>';
     if ($a === null) {
         $html .= '<p>This client has no login.</p>';
     } else {
@@ -420,10 +420,11 @@ if (isset($_GET['id'])) {
     $updatesOn = tylilo_client_updates_allowed($c);
     $optedOut = $a !== null && (int) ($a['updates_optout'] ?? 0) === 1;
     $skipWhy = tylilo_client_updates_skip_reason($c, $a);
-    $html .= '<div class="card client-updates-setting"><h2>Update emails</h2>';
+    $html .= '<div class="card client-updates-setting" id="client-updates"><h2>Update emails</h2>';
     $html .= '<dl class="inq-admin-answers client-dl"><dt>Email client-area updates</dt><dd>' . ($updatesOn ? 'On' : 'Off') . '</dd>';
     $html .= '<dt>Client’s own choice</dt><dd>' . ($optedOut ? 'Turned off by the client' : 'Not turned off') . '</dd>';
-    $html .= '<dt>Gets the next update email</dt><dd>' . ($skipWhy === '' ? 'Yes' : 'No (' . tylilo_e($skipWhy) . ')') . '</dd></dl>';
+    [$fixText, $fixHref] = tylilo_client_updates_skip_fix($skipWhy, $id);
+    $html .= '<dt>Gets the next update email</dt><dd>' . ($skipWhy === '' ? 'Yes' : 'No (' . tylilo_e($skipWhy) . ')' . ($fixText !== '' ? ' · ' . ($fixHref !== '' ? '<a href="' . tylilo_e($fixHref) . '">' . tylilo_e($fixText) . '</a>' : tylilo_e($fixText)) : '')) . '</dd></dl>';
     $html .= '<p class="muted">Significant <a href="/admin/client-updates.php">client updates</a> are emailed only when you send them. A client who turns the emails off on their What’s new page stays off until they turn them back on.</p>';
     $html .= '<form method="post" action="/admin/clients.php?id=' . $id . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="' . ($updatesOn ? 'updates_off' : 'updates_on') . '"><input type="hidden" name="id" value="' . $id . '"><button type="submit" class="' . ($updatesOn ? 'btn' : 'btn send') . '">' . ($updatesOn ? 'Turn update emails off' : 'Turn update emails on') . '</button></form></div>';
 
