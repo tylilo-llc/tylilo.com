@@ -8,7 +8,21 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 }
 ?>
   <footer class="site-footer">
-<?php if (!tylilo_request_is_admin()): ?>
+<?php if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()): ?>
+    <div class="footer-pro footer-admin">
+      <div class="footer-brand">
+        <p class="footer-name"><?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
+        <p>Client account</p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="footer-label">Help</p>
+        <a href="/privacy#client-accounts">Privacy</a>
+        <a href="/accessibility">Accessibility</a>
+        <a href="mailto:<?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?>">Email Tylilo, LLC</a>
+      </nav>
+    </div>
+    <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
+<?php elseif (!tylilo_request_is_admin()): ?>
     <div class="footer-pro">
       <div class="footer-brand">
         <p class="footer-name"><?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>

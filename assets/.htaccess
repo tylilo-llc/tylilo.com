@@ -1,0 +1,7 @@
+# Stylesheets, scripts, fonts, and images are public on tylilo.com. On
+# preview.tylilo.com they are exempt from the preview Basic auth so the
+# client sign-in pages at /client/ can load them. (LiteSpeed honors
+# Satisfy Any; it does not support "Require env" or "Require expr".)
+Order allow,deny
+Allow from all
+Satisfy Any

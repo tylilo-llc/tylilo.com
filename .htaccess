@@ -23,11 +23,6 @@ AddDefaultCharset UTF-8
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-  # Temporary probe (preview only): does a rewrite into /client/ skip Basic auth?
-  RewriteCond %{HTTP_HOST} ^preview\.tylilo\.com$ [NC]
-  RewriteCond %{HTTP_COOKIE} (^|;\s*)tylilo_probe=1(;|$)
-  RewriteCond %{REQUEST_URI} !^/client/
-  RewriteRule ^ client/probe.php [L]
   RewriteRule ^includes/ - [F,L]
   RewriteRule ^scripts/ - [F,L]
   RewriteRule ^data/ - [F,L]
@@ -36,6 +31,16 @@ AddDefaultCharset UTF-8
   RewriteRule ^tests/ - [F,L]
   RewriteRule ^config\.php$ - [F,L]
   RewriteRule ^router\.php$ - [F,L]
+  # Preview only: a signed-in client (tylilo_client cookie, no Basic auth
+  # header) is routed to client/gate.php, which checks the client session and
+  # serves public pages only. /client/ is exempt from the preview Basic auth
+  # (client/.htaccess). LiteSpeed applies that exemption to the rewritten
+  # request. The gate never opens /admin or /api. Never active on tylilo.com.
+  RewriteCond %{HTTP_HOST} ^preview\.tylilo\.com$ [NC]
+  RewriteCond %{HTTP:Authorization} ^$
+  RewriteCond %{HTTP_COOKIE} (^|;\s*)tylilo_client=[A-Za-z0-9_-]{20,128}(;|$)
+  RewriteCond %{REQUEST_URI} !^/client/
+  RewriteRule ^ client/gate.php [L]
   # iOS and crawlers request this at the site root. The file lives under assets.
   RewriteRule ^apple-touch-icon(-precomposed)?\.png$ /assets/img/apple-touch-icon.png [R=301,L]
   # Client-requested index files at the site and Arcade roots.
@@ -85,6 +90,17 @@ AddDefaultCharset UTF-8
 </IfModule>
 
 ErrorDocument 404 /404.php
+
+# Preview only in effect: the files the client sign-in pages need are exempt
+# from the preview's Basic auth (the logo, icons, manifest, the privacy and
+# accessibility pages, and the 404 page). On tylilo.com nothing is protected,
+# so this changes nothing there. /assets/ and /client/ have their own
+# .htaccess with the same rule.
+<FilesMatch "^(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png|privacy\.php|accessibility\.php|404\.php)$">
+  Order allow,deny
+  Allow from all
+  Satisfy Any
+</FilesMatch>
 
 <IfModule mod_setenvif.c>
   SetEnvIf Query_String "(^|&)v=[0-9]+$" tylilo_versioned

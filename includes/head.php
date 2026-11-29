@@ -21,6 +21,9 @@ $tyliloPublic = !tylilo_request_is_admin();
 $themeColorLight = '#071525';
 $themeColorDark = '#050B14';
 $htmlClass = $tyliloPublic ? 'signal' : 'signal admin';
+if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()) {
+    $htmlClass = 'signal client';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="auto" class="<?= $htmlClass ?>">

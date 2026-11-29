@@ -1,0 +1,376 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Clients v1: data layer, admin pages, client sign-in pages, and the preview
+ * client gate. The HTTP part runs PHP's built-in server with
+ * tests/client-gate-router.php, which imitates preview.tylilo.com (Basic
+ * auth plus the .htaccess rewrite for signed-in clients).
+ */
+
+$root = dirname(__DIR__);
+$base0 = sys_get_temp_dir() . '/tylilo-clients-' . getmypid();
+$dir = $base0 . '/tylilo-preview-data';
+if (!mkdir($dir, 0700, true) && !is_dir($dir)) {
+    fwrite(STDERR, "could not create test data dir\n");
+    exit(1);
+}
+putenv('TYLILO_DATA_DIR=' . $dir);
+putenv('TYLILO_ADMIN_STORE=json');
+putenv('TYLILO_CLIENT_MAIL_OFF=1');
+$_SERVER['SCRIPT_FILENAME'] = __FILE__;
+define('TYLILO_SEND_HEADERS', false);
+require $root . '/includes/bootstrap.php';
+require $root . '/includes/admin.php';
+require_once $root . '/includes/clients.php';
+require_once $root . '/includes/client-gate.php';
+
+$failed = 0;
+$checks = 0;
+function check(bool $ok, string $label): void
+{
+    global $failed, $checks;
+    $checks++;
+    echo ($ok ? 'ok  ' : 'not ok  ') . $label . "\n";
+    if (!$ok) {
+        $failed++;
+    }
+}
+
+$user = static fn (int $id, string $name, string $role, array $perms): array => [
+    'id' => $id, 'username' => $name, 'password_hash' => 'x', 'role' => $role, 'disabled' => 0,
+    'permissions' => $perms, 'totp_secret' => '', 'totp_enabled' => 0, 'recovery_hashes' => '[]',
+    'created_at' => time(), 'session_version' => 1,
+];
+tylilo_admin_with(static function (array $data) use ($user): array {
+    $data['users'] = [
+        $user(1, 'ryan', 'owner', tylilo_admin_default_permissions(true)),
+        $user(2, 'sam', 'member', ['notes' => 1, 'clients' => 1]),
+        $user(3, 'lee', 'member', ['notes' => 1, 'inquiries.view' => 1, 'contacts.view' => 1]),
+    ];
+    $data['seeded'] = true;
+
+    return $data;
+});
+file_put_contents($dir . '/inquiries.json', json_encode(['inquiries' => [
+    ['id' => 7, 'created_at' => time() - 3600, 'answers' => ['name' => 'Dana Reyes', 'email' => 'Dana@Example.com', 'business' => 'Reyes Landscaping', 'message' => 'Hello'], 'fit' => 'Strategy', 'fit_reasons' => [], 'preview' => true, 'mail_visitor' => 'sent', 'mail_owner' => 'sent'],
+], 'rates' => []]));
+
+// ---------- Permission and menu ----------
+$cat = tylilo_admin_permission_catalog();
+check(isset($cat['Consulting']['clients']), 'the Clients permission is in the Consulting group');
+check((tylilo_admin_default_permissions()['clients'] ?? 1) === 0, 'Clients is off by default');
+check(tylilo_admin_can(['role' => 'owner', 'disabled' => 0, 'permissions' => []], 'clients'), 'the owner always has Clients');
+check(!tylilo_admin_can(['role' => 'member', 'disabled' => 0, 'permissions' => ['contacts.view' => 1]], 'clients'), 'Contacts alone does not open Clients');
+$mig = tylilo_admin_migrate(['users' => [['id' => 9, 'username' => 'x', 'role' => 'member', 'permissions' => ['notes' => 1]]], 'notes' => [], 'todos' => [], 'ideas' => []]);
+check(empty($mig['users'][0]['permissions']['clients']), 'a migration does not grant Clients');
+
+// ---------- Data layer ----------
+check(array_keys(tylilo_client_statuses()) === ['prospect', 'active', 'paused', 'former'], 'the four statuses are offered');
+[$clean, $errors] = tylilo_client_clean(['name' => '', 'contact_name' => '', 'email' => 'nope', 'status' => 'vip', 'start_date' => '2026-02-30', 'phone' => 'abc']);
+check(isset($errors['name'], $errors['contact_name'], $errors['email'], $errors['status'], $errors['start_date'], $errors['phone']), 'the client form validates name, contact, email, status, date, and phone');
+[$clean, $errors] = tylilo_client_clean(['name' => ' Acme  Co ', 'company' => 'Acme', 'contact_name' => 'Ana', 'email' => ' Ana@Acme.TEST ', 'status' => 'active', 'tags' => 'pilot, Pilot, preview', 'start_date' => '2026-12-01', 'notes' => 'Private']);
+check($errors === [] && $clean['email'] === 'ana@acme.test' && $clean['tags'] === ['pilot', 'preview'] && $clean['name'] === 'Acme Co', 'clean values: trimmed name, lowercased email, de-duplicated tags');
+$ryan = ['id' => 1, 'username' => 'ryan'];
+[$acme, $dup] = tylilo_client_create($clean, ['type' => 'manual', 'ref' => '', 'label' => ''], $ryan);
+check($acme === 1 && $dup === 0, 'a client is created');
+[$again, $dup] = tylilo_client_create($clean, ['type' => 'manual', 'ref' => '', 'label' => ''], $ryan);
+check($again === 0 && $dup === 1, 'the same email opens the existing client instead of a duplicate');
+$data = tylilo_clients_read();
+check(count($data['clients']) === 1 && count($data['accounts']) === 1, 'client and account are stored separately (several accounts per client possible later)');
+check($data['accounts'][0]['role'] === 'main' && $data['accounts'][0]['password_hash'] === '' && $data['accounts'][0]['username'] === '', 'the admin never sets a username or password');
+check(is_file($dir . '/clients.json') && (fileperms($dir . '/clients.json') & 0777) === 0600, 'clients.json is in private storage, mode 600');
+check(tylilo_client_login_state(tylilo_client_get($acme)['account']) === 'Not invited', 'a new client is Not invited');
+check(tylilo_client_issue_link($acme, 'reset', $ryan) === '', 'no reset link before the account is set up');
+$token = tylilo_client_issue_link($acme, 'invite', $ryan);
+check(strlen($token) >= 40, 'an invite token is issued');
+$raw = (string) file_get_contents($dir . '/clients.json');
+check(!str_contains($raw, $token) && str_contains($raw, tylilo_client_token_hash($token)), 'only the token hash is stored');
+check(tylilo_client_link_lookup($token, 'invite') !== null && tylilo_client_link_lookup($token, 'reset') === null, 'the invite is valid only as an invite');
+check(tylilo_client_link_lookup($token, 'invite', time() + TYLILO_CLIENT_INVITE_TTL + 5) === null, 'the invite expires after 7 days');
+$token2 = tylilo_client_issue_link($acme, 'invite', $ryan);
+check(tylilo_client_link_lookup($token, 'invite') === null && tylilo_client_link_lookup($token2, 'invite') !== null, 'a new invite cancels the earlier one');
+check(str_starts_with(tylilo_client_link('invite', $token2), TYLILO_URL . '/client/setup.php?token='), 'the invite link opens /client/setup.php');
+check(tylilo_client_username_error('ab', tylilo_clients_read(), 0) !== '' && tylilo_client_username_error('Admin', tylilo_clients_read(), 0) !== '' && tylilo_client_username_error('a@b', tylilo_clients_read(), 0) !== '', 'short, reserved, and email-like usernames are refused');
+$bad = tylilo_client_complete_setup($token2, ['contact_name' => 'Ana', 'username' => 'ana.acme', 'password' => 'short', 'password_again' => 'short']);
+check(!$bad['ok'] && isset($bad['errors']['password']), 'a short password is refused');
+$ok = tylilo_client_complete_setup($token2, ['contact_name' => 'Ana Lima', 'phone' => '+1 555 0100', 'username' => 'Ana.Acme', 'password' => 'a long enough password', 'password_again' => 'a long enough password']);
+check($ok['ok'], 'the client finishes setup with their own username and password');
+$acc = tylilo_client_get($acme)['account'];
+check($acc['username'] === 'Ana.Acme' && $acc['username_key'] === 'ana.acme' && $acc['contact_name'] === 'Ana Lima' && $acc['phone'] === '+1 555 0100', 'setup saves username, name, and phone');
+check(str_starts_with((string) $acc['password_hash'], '$2y$') || str_starts_with((string) $acc['password_hash'], '$argon'), 'the password is stored with password_hash');
+check(!tylilo_client_complete_setup($token2, ['contact_name' => 'X', 'username' => 'other', 'password' => 'a long enough password', 'password_again' => 'a long enough password'])['ok'], 'an invite works once');
+// A second client cannot take the same username, in any case.
+[$clean2] = tylilo_client_clean(['name' => 'Beta', 'contact_name' => 'Bo', 'email' => 'bo@beta.test', 'status' => 'prospect']);
+[$beta] = tylilo_client_create($clean2, ['type' => 'manual', 'ref' => '', 'label' => ''], $ryan);
+$bt = tylilo_client_issue_link($beta, 'invite', $ryan);
+$taken = tylilo_client_complete_setup($bt, ['contact_name' => 'Bo', 'username' => 'ANA.ACME', 'password' => 'a long enough password', 'password_again' => 'a long enough password']);
+check(!$taken['ok'] && str_contains($taken['errors']['username'] ?? '', 'taken'), 'usernames are unique regardless of case');
+$ip = '203.0.113.9';
+check(tylilo_client_authenticate('ana.acme', 'a long enough password', $ip)['ok'], 'sign in with the username (any case)');
+check(tylilo_client_authenticate('ANA@acme.test', 'a long enough password', $ip)['ok'], 'sign in with the email');
+check(!tylilo_client_authenticate('ana.acme', 'wrong password here', $ip)['ok'], 'a wrong password fails');
+for ($i = 0; $i < 5; $i++) {
+    tylilo_client_authenticate('ana.acme', 'wrong password here', '198.51.100.' . $i);
+}
+$locked = tylilo_client_authenticate('ana.acme', 'a long enough password', '198.51.100.77');
+check(!$locked['ok'] && str_contains($locked['error'], 'Too many'), 'too many failures for one account lock it for 15 minutes');
+$rawAttempts = (string) file_get_contents($dir . '/clients.json');
+$attemptsJson = json_encode(json_decode($rawAttempts, true)['attempts'] ?? []);
+check(!str_contains($rawAttempts, '198.51.100') && !str_contains((string) $attemptsJson, 'ana.acme'), 'attempts store hashes, not addresses or names');
+check(tylilo_client_safe_next('/arcade/') === '/arcade/' && tylilo_client_safe_next('//evil.test/') === '/client/' && tylilo_client_safe_next('/admin/') === '/client/' && tylilo_client_safe_next('https://x.test') === '/client/' && tylilo_client_safe_next('/api/roadmap.php') === '/client/', 'only safe local return paths are used after sign-in');
+
+// Gate routing.
+$route = static fn (string $u): string => tylilo_client_gate_route($u, $root)['type'];
+check($route('/') === 'php' && $route('/privacy') === 'php' && $route('/arcade/') === 'php', 'public pages route to PHP');
+check($route('/assets/css/styles.css') === 'static', 'assets are served as files');
+foreach (['/admin/', '/admin/clients.php', '/api/roadmap.php', '/api/scores.php', '/includes/clients.php', '/config.php', '/router.php', '/.htpasswd', '/.htaccess', '/data/clients.json', '/tests/clients-test.php', '/beta/x', '/%2e%2e/etc/passwd', '/arcade/../config.php'] as $deny) {
+    check($route($deny) === 'deny', 'the gate refuses ' . $deny);
+}
+check($route('/client/') === 'self', 'the gate never serves /client/ itself');
+
+// ---------- HTTP: admin pages, client pages, preview gate ----------
+$port = 20000 + (getmypid() % 20000);
+$cmd = 'exec env TYLILO_TEST_LOGIN=1 TYLILO_CLIENT_MAIL_OFF=1 TYLILO_DATA_DIR=' . escapeshellarg($dir) . ' TYLILO_ADMIN_STORE=json '
+    . escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($root) . ' ' . escapeshellarg($root . '/tests/client-gate-router.php');
+$proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', $base0 . '/server.log', 'w']], $pipes);
+$base = 'http://127.0.0.1:' . $port;
+$up = false;
+for ($i = 0; $i < 50 && !$up; $i++) {
+    usleep(100000);
+    $up = @fsockopen('127.0.0.1', $port) !== false;
+}
+check($up, 'the test server started');
+
+/**
+ * @return array{0: int, 1: string, 2: array<string, string>, 3: list<string>}
+ */
+function http(string $method, string $url, array $cookies = [], array $post = [], array $extra = []): array
+{
+    global $base;
+    $headers = array_merge(['Host: preview.tylilo.com'], $extra);
+    if ($cookies !== []) {
+        $headers[] = 'Cookie: ' . implode('; ', array_map(static fn ($k, $v): string => $k . '=' . $v, array_keys($cookies), $cookies));
+    }
+    $opts = ['method' => $method, 'ignore_errors' => true, 'follow_location' => 0];
+    if ($method === 'POST') {
+        $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+        $opts['content'] = http_build_query($post);
+    }
+    $opts['header'] = implode("\r\n", $headers);
+    $body = (string) @file_get_contents($base . $url, false, stream_context_create(['http' => $opts]));
+    $status = 0;
+    $out = [];
+    $set = [];
+    foreach ($http_response_header ?? [] as $line) {
+        if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m) === 1) {
+            $status = (int) $m[1];
+        } elseif (str_contains($line, ':')) {
+            [$k, $v] = explode(':', $line, 2);
+            $out[strtolower(trim($k))] = trim($v);
+            if (strtolower(trim($k)) === 'set-cookie') {
+                $set[] = trim($v);
+            }
+        }
+    }
+
+    return [$status, $body, $out, $set];
+}
+
+/** @param list<string> $set */
+function jar(array $jar, array $set): array
+{
+    foreach ($set as $line) {
+        if (preg_match('/^([^=;]+)=([^;]*)/', $line, $m) === 1) {
+            if ($m[2] === '' || str_contains(strtolower($line), 'expires=thu, 01 jan 1970') || preg_match('/max-age=0/i', $line) === 1 || ($m[2] === '' )) {
+                unset($jar[$m[1]]);
+            } else {
+                $jar[$m[1]] = $m[2];
+            }
+        }
+    }
+
+    return $jar;
+}
+
+function admin_login(string $name): array
+{
+    [, , , $set] = http('GET', '/__test_login?as=' . $name);
+
+    return jar([], $set);
+}
+
+function csrf_from(string $html, string $after = ''): string
+{
+    if ($after !== '') {
+        $pos = strpos($html, $after);
+        $html = $pos === false ? $html : substr($html, $pos);
+    }
+    preg_match('/name="csrf" value="([^"]+)"/', $html, $m);
+
+    return $m[1] ?? '';
+}
+
+$basic = ['Authorization: Basic ' . base64_encode('ryan:preview-test')];
+
+// Preview privacy for people without a session.
+[$s, $body] = http('GET', '/client/');
+check($s === 200 && str_contains($body, 'Client sign in') && str_contains($body, 'autocomplete="username"'), 'unauthenticated /client/ loads the sign-in page');
+check(str_contains($body, 'noindex, nofollow'), 'the sign-in page is noindex');
+[$s] = http('GET', '/');
+check($s === 401, 'the home page still needs Basic auth');
+[$s] = http('GET', '/admin/');
+check($s === 401, 'the admin still needs Basic auth');
+[$s] = http('GET', '/', ['tylilo_client' => str_repeat('A', 43)]);
+check($s === 303, 'a made-up client cookie does not open the site (redirects to sign in)');
+[$s] = http('GET', '/', [], [], $basic);
+check($s === 200, 'Basic auth still opens the site');
+
+// Admin: Clients under Consulting; permission enforced.
+$ryanJar = admin_login('ryan');
+[$s, $body] = http('GET', '/admin/clients.php', $ryanJar, [], $basic);
+check($s === 200 && str_contains($body, 'Add client') && str_contains($body, 'Acme Co'), 'the owner sees the Clients list');
+check(preg_match('#data-group="consulting".*?href="/admin/clients\.php"#s', $body) === 1, 'Clients is in the Consulting menu group');
+$leeJar = admin_login('lee');
+[$s, $body] = http('GET', '/admin/clients.php', $leeJar, [], $basic);
+check($s === 403 && !str_contains($body, 'Acme'), 'a member without Clients gets 403');
+[$s, $body] = http('GET', '/admin/inquiries.php?view=7', $leeJar, [], $basic);
+check(!str_contains($body, 'Make a client'), 'Make a client is hidden without the Clients permission');
+$samJar = admin_login('sam');
+[$s, $body] = http('GET', '/admin/clients.php?id=1', $samJar, [], $basic);
+check($s === 200 && !str_contains($body, 'Delete client'), 'a member with Clients can open a client but not delete it');
+[$s, $body] = http('GET', '/admin/inquiries.php?view=7', $ryanJar, [], $basic);
+check(str_contains($body, '/admin/clients.php?new=1&amp;from=inquiry&amp;ref=7'), 'an inquiry offers Make a client');
+[$s, $body] = http('GET', '/admin/clients.php?new=1&from=inquiry&ref=7', $ryanJar, [], $basic);
+check(str_contains($body, 'value="Dana Reyes"') && str_contains($body, 'value="Reyes Landscaping"') && str_contains($body, 'value="dana@example.com"'), 'Make a client fills the form from the inquiry');
+$csrf = csrf_from($body);
+[$s, , $h] = http('POST', '/admin/clients.php?new=1', $ryanJar, ['csrf' => $csrf, 'action' => 'create', 'from' => 'inquiry', 'ref' => '7', 'name' => 'Reyes Landscaping', 'company' => 'Reyes Landscaping', 'status' => 'active', 'owner' => 'ryan', 'contact_name' => 'Dana Reyes', 'email' => 'dana@example.com', 'phone' => '', 'tags' => 'preview tester', 'notes' => 'Helping test the preview.'], $basic);
+check($s === 303 && str_contains($h['location'] ?? '', 'created=1'), 'the client is added');
+preg_match('/id=(\d+)/', $h['location'] ?? '', $m);
+$dana = (int) ($m[1] ?? 0);
+[$s, , $h] = http('GET', '/admin/clients.php?new=1&from=inquiry&ref=7', $ryanJar, [], $basic);
+check($s === 303 && str_contains($h['location'] ?? '', 'id=' . $dana . '&exists=1'), 'Make a client again opens the existing record');
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+check(str_contains($body, 'href="/admin/inquiries.php?view=7"') && str_contains($body, 'Inquiry #7'), 'the record links back to its source inquiry');
+check(str_contains($body, 'Email invite') && str_contains($body, 'Make invite link only'), 'the record offers Email invite and a copy-only link');
+[$s, , $h] = http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => 'wrong', 'action' => 'invite_link', 'id' => (string) $dana], $basic);
+check($s === 200, 'a wrong CSRF token is refused on the admin side');
+[$s, , $h] = http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body), 'action' => 'invite_email', 'id' => (string) $dana], $basic);
+check($s === 303, 'Email invite redirects back to the record');
+[$s, $body] = http('GET', $h['location'] ?? '/', $ryanJar, [], $basic);
+check(str_contains($body, 'Invite link ready') && str_contains($body, 'The email could not be sent') && str_contains($body, 'data-copy="client-link"'), 'when mail cannot be sent, the record says so and shows the link to copy');
+preg_match('/id="client-link" type="text" readonly value="([^"]+)"/', $body, $m);
+$link = html_entity_decode($m[1] ?? '');
+$inviteToken = substr($link, strpos($link, 'token=') + 6);
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+check(!str_contains($body, $inviteToken), 'the link is shown once only');
+[$s, $body] = http('GET', '/admin/activity.php', $ryanJar, [], $basic);
+check(str_contains($body, 'client-create') && str_contains($body, 'client-invite'), 'changes are in the Activity log');
+
+// Client: setup from the invite.
+$client = [];
+[$s, $body, , $set] = http('GET', '/client/setup.php?token=' . rawurlencode($inviteToken));
+$client = jar($client, $set);
+check($s === 200 && str_contains($body, 'Choose your own username and password') && str_contains($body, 'value="Dana Reyes"'), 'the invite opens account setup with their details');
+check(str_contains($body, 'readonly') && str_contains($body, 'dana@example.com'), 'the invite email is shown read-only');
+$csrf = csrf_from($body);
+[$s, $body] = http('POST', '/client/setup.php', $client, ['csrf' => 'bad', 'token' => $inviteToken, 'contact_name' => 'Dana Reyes', 'username' => 'dana', 'password' => 'a good long password', 'password_again' => 'a good long password', 'agree' => 'yes']);
+check($s === 200 && str_contains($body, 'expired'), 'setup refuses a bad CSRF token');
+[$s, $body] = http('POST', '/client/setup.php', $client, ['csrf' => $csrf, 'token' => $inviteToken, 'contact_name' => 'Dana Reyes', 'username' => 'ana.acme', 'password' => 'a good long password', 'password_again' => 'a good long password', 'agree' => 'yes']);
+check(str_contains($body, 'already taken') && str_contains($body, 'aria-invalid="true"'), 'a taken username is explained next to the field');
+[$s, , $h, $set] = http('POST', '/client/setup.php', $client, ['csrf' => $csrf, 'token' => $inviteToken, 'contact_name' => 'Dana Reyes', 'phone' => '555 010 2000', 'username' => 'DanaR', 'password' => 'a good long password', 'password_again' => 'a good long password', 'agree' => 'yes']);
+$sessionCookie = '';
+foreach ($set as $line) {
+    if (str_starts_with($line, 'tylilo_client=')) {
+        $sessionCookie = $line;
+    }
+}
+check($s === 303 && ($h['location'] ?? '') === '/client/?setup=1', 'setup signs the client in');
+check(stripos($sessionCookie, 'httponly') !== false && stripos($sessionCookie, 'secure') !== false && stripos($sessionCookie, 'samesite=lax') !== false, 'the client session cookie is HttpOnly, Secure, and SameSite');
+$client = jar($client, $set);
+$firstSession = $client['tylilo_client'] ?? '';
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, 'Welcome, Dana Reyes') && str_contains($body, 'DanaR') && str_contains($body, 'Browse the preview site'), 'the signed-in welcome page shows their account');
+
+// The gate: signed-in client sees the preview, never admin or APIs.
+[$s, $body] = http('GET', '/', $client);
+check($s === 200 && str_contains($body, '<main') && str_contains($body, 'Client account: Dana Reyes'), 'a signed-in client can view the preview home page without Basic auth');
+check(str_contains($body, 'noindex'), 'pages viewed through the gate stay noindex');
+[$s] = http('GET', '/privacy', $client);
+check($s === 200, 'a signed-in client can open other pages');
+[$s, $body] = http('GET', '/assets/css/styles.css', $client);
+check($s === 200 && str_contains($body, '.client-wrap'), 'assets load');
+foreach (['/admin/', '/admin/clients.php', '/api/roadmap.php', '/api/scores.php', '/config.php', '/includes/clients.php'] as $path) {
+    [$s, $body] = http('GET', $path, $client);
+    check(in_array($s, [403, 401], true) && !str_contains($body, 'Acme'), 'a client session cannot open ' . $path);
+}
+[$s, $body] = http('GET', '/admin/clients.php', $client + $ryanJar);
+check($s === 403 && !str_contains($body, 'Add client'), 'a client cookie plus an admin session cookie still cannot open the admin without Basic auth');
+
+// Sign out, sign in with username and email; the session ID changes.
+[$s, $body] = http('GET', '/client/', $client);
+[$s, , $h, $set] = http('POST', '/client/logout.php', $client, ['csrf' => csrf_from($body, 'logout.php')]);
+check($s === 303 && str_contains($h['location'] ?? '', 'bye=1'), 'sign out works');
+$client = jar($client, $set);
+[$s] = http('GET', '/', ['tylilo_client' => $firstSession]);
+check($s === 303, 'the old session no longer opens the site after signing out');
+foreach (['danar', 'DANA@example.com'] as $ident) {
+    $j = [];
+    [$s, $body, , $set] = http('GET', '/client/?next=%2Farcade%2F');
+    $j = jar($j, $set);
+    [$s, , $h, $set] = http('POST', '/client/', $j, ['csrf' => csrf_from($body), 'identifier' => $ident, 'password' => 'a good long password', 'next' => '/arcade/']);
+    $j = jar($j, $set);
+    check($s === 303 && ($h['location'] ?? '') === '/arcade/' && ($j['tylilo_client'] ?? '') !== $firstSession && ($j['tylilo_client'] ?? '') !== '', 'sign in with ' . $ident . ' gives a new session and returns to the page');
+    $client = $j;
+}
+[$s, $body, , $set] = http('GET', '/client/');
+$j = jar([], $set);
+[$s, $body] = http('POST', '/client/', $j, ['csrf' => 'nope', 'identifier' => 'danar', 'password' => 'a good long password']);
+check(str_contains($body, 'expired') && !str_contains($body, 'Welcome'), 'sign-in refuses a bad CSRF token');
+
+// Turning sign-in off kills the session right away.
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+check(str_contains($body, 'Sign-in: On') && str_contains($body, 'DanaR') && str_contains($body, 'Make a password reset link'), 'the record shows the username and last sign-in state');
+http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body), 'action' => 'login_off', 'id' => (string) $dana], $basic);
+[$s, , $h] = http('GET', '/', $client);
+check($s === 303 && str_contains($h['location'] ?? '', '/client/'), 'after sign-in is turned off, the client is signed out at once');
+[$s, $body, , $set] = http('GET', '/client/');
+$j = jar([], $set);
+[$s, $body] = http('POST', '/client/', $j, ['csrf' => csrf_from($body), 'identifier' => 'danar', 'password' => 'a good long password']);
+check(str_contains($body, 'turned off'), 'a client whose sign-in is off cannot sign in');
+
+// Password reset by link.
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body), 'action' => 'login_on', 'id' => (string) $dana], $basic);
+[$s, $body, , $set] = http('GET', '/client/forgot.php');
+$j = jar([], $set);
+[$s, $body] = http('POST', '/client/forgot.php', $j, ['csrf' => csrf_from($body), 'identifier' => 'nobody@example.com']);
+check(str_contains($body, 'If an account matches'), 'a reset request never says whether an account exists');
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+[$s, , $h] = http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body), 'action' => 'reset_link', 'id' => (string) $dana], $basic);
+[$s, $body] = http('GET', $h['location'] ?? '/', $ryanJar, [], $basic);
+preg_match('/id="client-link" type="text" readonly value="([^"]+)"/', $body, $m);
+$resetLink = html_entity_decode($m[1] ?? '');
+$resetToken = substr($resetLink, strpos($resetLink, 'token=') + 6);
+check(str_contains($resetLink, '/client/reset.php?token='), 'the admin can make a reset link to copy');
+[$s, $body, , $set] = http('GET', '/client/reset.php?token=' . rawurlencode($resetToken));
+$j = jar([], $set);
+[$s, , $h] = http('POST', '/client/reset.php', $j, ['csrf' => csrf_from($body), 'token' => $resetToken, 'password' => 'a brand new password', 'password_again' => 'a brand new password']);
+check($s === 303 && str_contains($h['location'] ?? '', 'reset=1'), 'the client sets a new password from the link');
+check(tylilo_client_authenticate('danar', 'a brand new password', '192.0.2.50')['ok'] && !tylilo_client_authenticate('danar', 'a good long password', '192.0.2.51')['ok'], 'the new password works and the old one does not');
+
+// Privacy policy.
+[$s, $body] = http('GET', '/privacy');
+check($s === 200 && str_contains($body, 'id="client-accounts"') && str_contains($body, 'Tylilo, LLC'), 'the privacy policy covers client accounts and is reachable without Basic auth');
+
+proc_terminate($proc);
+proc_close($proc);
+$log = is_file($base0 . '/server.log') ? (string) file_get_contents($base0 . '/server.log') : '';
+check(!preg_match('/PHP (Fatal|Warning|Notice|Deprecated)/', $log), 'the server logged no PHP warnings or errors');
+if (preg_match_all('/PHP (Fatal|Warning|Notice|Deprecated)[^\n]*/', $log, $mm)) {
+    echo implode("\n", array_slice(array_unique($mm[0]), 0, 5)) . "\n";
+}
+
+echo "\n{$checks} checks, {$failed} failed\n";
+exit($failed === 0 ? 0 : 1);
