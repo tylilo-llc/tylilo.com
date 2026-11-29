@@ -49,7 +49,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <a href="/terms"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/terms'): ?> aria-current="page"<?php endif; ?>>Terms</a>
       </nav>
     </div>
-    <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?><?php if (defined('TYLILO_CLIENT_VIEW')): ?><a class="legal-sign" href="/client/">Your account</a><?php else: ?><a class="legal-sign" href="/admin/" rel="nofollow">Sign in</a><?php endif; ?></p>
+    <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?><?php if (defined('TYLILO_CLIENT_VIEW')): ?><a class="legal-sign" href="/client/">Your account</a><?php else: ?><a class="legal-sign" href="/client/" rel="nofollow">Sign in</a><?php endif; ?></p>
 <?php else: ?>
 <?php $tyliloFooterUser = function_exists('tylilo_admin_current') ? tylilo_admin_current() : null; ?>
     <p class="admin-footer-line"><?php if ($tyliloFooterUser !== null): ?>Signed in as <strong><?= tylilo_e((string) ($tyliloFooterUser['username'] ?? '')) ?></strong><span aria-hidden="true"> · </span><?php endif; ?><?= tylilo_is_preview() ? 'Preview site' : 'Live site' ?><span aria-hidden="true"> · </span><a href="/privacy">Privacy</a><span aria-hidden="true"> · </span><a href="/accessibility">Accessibility</a></p>

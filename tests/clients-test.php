@@ -549,6 +549,27 @@ require_once $root . '/includes/client-updates.php';
 check(str_contains($body, 'href="/admin/client-updates.php"'), 'Consulting has Client updates');
 [$s, $body] = http('GET', '/admin/client-updates.php?new=1', $ryanJar, [], $basic);
 check($s === 200 && str_contains($body, 'Saving never emails anyone'), 'the new update form says saving never emails');
+check(str_contains($body, 'Filled from changes so far (no update email has been sent yet)') && str_contains($body, 'You can now sign in to your own client account.') && str_contains($body, 'aria-describedby="cu-items-hint cu-items-fill"'), 'a new update fills its changes from the client changelog');
+// Autofill rules, with given sources.
+$t0 = strtotime('2026-11-29 15:00 America/New_York');
+$fill = tylilo_client_update_autofill([
+    'updates' => [['sent_at' => $t0], ['sent_at' => 0]],
+    'changelog' => [['at' => $t0 - 60, 'text' => 'Old change.'], ['at' => $t0 + 60, 'text' => 'New change.'], ['at' => $t0 + 70, 'text' => 'New  change!']],
+    'roadmap' => [
+        ['id' => 5, 'status' => 'done', 'area' => 'Consulting', 'title' => 'Client portal: shared files (#20)', 'updated_at' => $t0 + 100],
+        ['id' => 6, 'status' => 'done', 'area' => 'Site', 'title' => 'Admin-only tool', 'updated_at' => $t0 + 100],
+        ['id' => 7, 'status' => 'in_progress', 'area' => 'Consulting', 'title' => 'Not done yet', 'updated_at' => $t0 + 100],
+        ['id' => 8, 'status' => 'done', 'area' => 'Consulting', 'title' => 'Discuss the services', 'updated_at' => $t0 + 100],
+        ['id' => 9, 'status' => 'done', 'area' => 'Consulting', 'title' => 'Public site: FAQ page', 'updated_at' => $t0 - 100],
+    ],
+    'feedback' => [
+        ['resolved' => 1, 'resolved_at' => $t0 + 200, 'type' => 'problem', 'page' => '/inquiry', 'text' => 'secret words', 'roadmap_id' => 0],
+        ['resolved' => 1, 'resolved_at' => $t0 + 210, 'type' => 'idea', 'page' => 'general', 'text' => 'x', 'roadmap_id' => 5],
+        ['resolved' => 0, 'resolved_at' => 0, 'type' => 'idea', 'page' => 'general', 'text' => 'y'],
+    ],
+]);
+check($fill['since'] === $t0, 'autofill starts after the last sent update email');
+check($fill['items'] === ['New change.', 'New in your account: shared files.', 'Fixed a problem reported on the ' . tylilo_client_feedback_page_label('/inquiry') . ' page.'], 'autofill: newer changelog lines, done Consulting roadmap items, done feedback; deduped, plain, no internal items or client words');
 [$s, $body] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => '', 'items' => '', 'significant' => '1', 'published' => '1'], $basic);
 check(str_contains($body, 'Give the update a short title.') && str_contains($body, 'Add at least one change'), 'the update form validates title and changes');
 [$s, , $h] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => 'Feedback and What’s new', 'items' => "- You can comment on any page\n- New What’s new page <b>here</b>\n\n", 'significant' => '1', 'published' => '1'], $basic);
@@ -574,6 +595,7 @@ check(str_contains(json_encode(tylilo_clients_read()['history']), 'Emailed clien
 check(str_contains($body, 'already emailed') && !str_contains($body, 'Send 1 email'), 'a second send skips clients already emailed');
 // Small changes are not emailable.
 [$s, $body] = http('GET', '/admin/client-updates.php?new=1', $ryanJar, [], $basic);
+check(str_contains($body, 'since the last update email (') && !str_contains($body, 'You can now sign in to your own client account.'), 'after a send, autofill only uses changes since that email');
 [$s, , $h] = http('POST', '/admin/client-updates.php?new=1', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'save', 'title' => 'Small tweak', 'items' => 'Spacing fix', 'published' => '1'], $basic);
 preg_match('/id=(\d+)/', $h['location'] ?? '', $m);
 $small = (int) ($m[1] ?? 0);
@@ -587,6 +609,8 @@ check(str_contains($body, 'What’s new') && str_contains($body, 'Small tweak') 
 [$s, $body] = http('GET', '/client/updates.php', $client);
 check($s === 200 && str_contains($body, 'id="update-' . $upd . '"') && str_contains($body, 'New What’s new page &lt;b&gt;here&lt;/b&gt;') && str_contains($body, 'Spacing fix') && str_contains($body, 'Turn update emails off'), 'What’s new lists the changelog, escaped, with an email switch');
 check(!str_contains($body, '/arcade/'), 'What’s new has no Arcade link');
+[$s, $pub] = http('GET', '/privacy', $client);
+check(str_contains($pub, '<a class="legal-sign" href="/client/">Your account</a>') && !str_contains($pub, '>Sign in</a>'), 'signed-in clients still see Your account in the footer');
 [$s, , $h] = http('POST', '/client/updates.php', $client, ['csrf' => csrf_from($body, 'update-emails'), 'emails' => 'off']);
 check($s === 303 && (int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_optout'] === 1, 'a client can turn update emails off');
 check(tylilo_client_updates_skip_reason(tylilo_client_get($dana)['client'], tylilo_client_main_account(tylilo_clients_read(), $dana)) === 'the client turned these emails off', 'a client who opted out is skipped');
@@ -678,6 +702,10 @@ $j = jar([], $set);
 [$s, , $h] = http('POST', '/client/reset.php', $j, ['csrf' => csrf_from($body), 'token' => $resetToken, 'password' => 'a brand new password', 'password_again' => 'a brand new password']);
 check($s === 303 && str_contains($h['location'] ?? '', 'reset=1'), 'the client sets a new password from the link');
 check(tylilo_client_authenticate('danar', 'a brand new password', '192.0.2.50')['ok'] && !tylilo_client_authenticate('danar', 'a good long password', '192.0.2.51')['ok'], 'the new password works and the old one does not');
+
+// Public footer: Sign in opens the client sign-in; no public link to admin.
+[$s, $body] = http('GET', '/', [], [], $basic);
+check(str_contains($body, '<a class="legal-sign" href="/client/" rel="nofollow">Sign in</a>') && !str_contains($body, 'href="/admin/"'), 'the public footer Sign in opens the client sign-in, with no admin link');
 
 // Privacy policy.
 [$s, $body] = http('GET', '/privacy');

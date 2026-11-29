@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Client-facing changelog: one short, plain-language line per change that a
+ * client can see or use (client area, or public pages clients test during
+ * the preview). Client updates > New update fills its change list from the
+ * lines dated after the last update email (includes/client-updates.php).
+ *
+ * Rules (see AGENTS.md, Clients): every PR that changes something a client
+ * can see adds a line here, dated with the merge time in ET
+ * ('Y-m-d H:i'). Write for the client: no PR numbers, file names, or jargon.
+ * Admin-only and internal changes never go here.
+ */
+
+if (!defined('TYLILO_BOOTSTRAPPED')) {
+    http_response_code(404);
+    exit;
+}
+
+return [
+    ['at' => '2026-11-29 12:19', 'text' => 'You can now sign in to your own client account.'],
+    ['at' => '2026-11-29 12:51', 'text' => 'You can leave comments and feedback on any page while you are signed in.'],
+    ['at' => '2026-11-29 12:51', 'text' => 'The agreement checkbox on account setup is easier to read.'],
+    ['at' => '2026-11-29 16:43', 'text' => 'A new What’s new page in your account lists recent changes.'],
+    ['at' => '2026-11-29 16:43', 'text' => 'You can turn update emails on or off from the What’s new page.'],
+    ['at' => '2026-11-29 17:06', 'text' => 'The Sign in link at the bottom of every page now opens the client sign-in.'],
+];

@@ -85,6 +85,148 @@ function tylilo_client_updates_published(): array
     return array_values(array_filter(tylilo_client_updates_all(), static fn (array $u): bool => $u['published'] === 1));
 }
 
+/* ---------- Autofill for a new update ----------
+ *
+ * Ryan: "Changes should include an autofill of items since last update email
+ * was sent. Listed by short descriptive bulletpoints."
+ *
+ * Sources, all dated after the last sent update email: the client-facing
+ * changelog (includes/client-changelog.php), roadmap items in the Consulting
+ * area marked done, and client feedback marked done. Lines are short and
+ * plain, deduped, and editable before saving. Nothing is saved or sent.
+ */
+
+/** Time of the most recent update email (0 when none was sent yet). */
+function tylilo_client_updates_last_sent_at(?array $updates = null): int
+{
+    $last = 0;
+    foreach ($updates ?? tylilo_client_updates_all() as $u) {
+        $last = max($last, (int) ($u['sent_at'] ?? 0));
+    }
+
+    return $last;
+}
+
+/** @return list<array{at: int, text: string}> */
+function tylilo_client_changelog(): array
+{
+    $rows = require __DIR__ . '/client-changelog.php';
+    $out = [];
+    foreach (is_array($rows) ? $rows : [] as $row) {
+        if (!is_array($row) || !is_string($row['text'] ?? null) || !is_string($row['at'] ?? null)) {
+            continue;
+        }
+        try {
+            $at = (new DateTimeImmutable($row['at'], new DateTimeZone('America/New_York')))->getTimestamp();
+        } catch (Throwable $e) {
+            continue;
+        }
+        $out[] = ['at' => $at, 'text' => trim($row['text'])];
+    }
+
+    return $out;
+}
+
+/** A roadmap title as a short client line, or '' to skip it. */
+function tylilo_client_update_line_from_roadmap(string $title): string
+{
+    $t = trim((string) preg_replace('/\s+/', ' ', $title));
+    $t = (string) preg_replace('/\s*\(?#\d+\)?/', '', $t);
+    if ($t === '' || preg_match('/^(discuss|decide|check|investigate|research|test|fix the build|internal)\b/i', $t) === 1) {
+        return '';
+    }
+    foreach (['Client portal: ' => 'New in your account: ', 'Public site: ' => 'New on the site: '] as $from => $to) {
+        if (stripos($t, $from) === 0) {
+            $t = $to . substr($t, strlen($from));
+        }
+    }
+    $t = ucfirst($t);
+    if (!preg_match('/[.!?]$/', $t)) {
+        $t .= '.';
+    }
+
+    return mb_strlen($t) > 140 ? '' : $t;
+}
+
+/** A done feedback item as a short client line (never the client's own words). */
+function tylilo_client_update_line_from_feedback(array $row): string
+{
+    $page = tylilo_client_feedback_page_label((string) ($row['page'] ?? 'general'));
+    $where = ($row['page'] ?? '') === 'general' || $page === '' ? 'the site' : 'the ' . $page . ' page';
+
+    return match ((string) ($row['type'] ?? '')) {
+        'problem' => 'Fixed a problem reported on ' . $where . '.',
+        'idea' => 'Made an improvement to ' . $where . ' suggested in client feedback.',
+        'question' => 'Made ' . $where . ' clearer after a client question.',
+        default => 'Made a change to ' . $where . ' based on client feedback.',
+    };
+}
+
+/**
+ * The suggested change list for a new update.
+ *
+ * @param array{changelog?: list<array{at: int, text: string}>, roadmap?: list<array<string, mixed>>, feedback?: list<array<string, mixed>>, updates?: list<array<string, mixed>>} $sources for tests
+ * @return array{items: list<string>, since: int}
+ */
+function tylilo_client_update_autofill(array $sources = []): array
+{
+    $since = tylilo_client_updates_last_sent_at($sources['updates'] ?? null);
+    $lines = [];
+    foreach ($sources['changelog'] ?? tylilo_client_changelog() as $row) {
+        if ($row['at'] > $since) {
+            $lines[] = [$row['at'], $row['text']];
+        }
+    }
+    $onRoadmap = [];
+    $roadmap = $sources['roadmap'] ?? null;
+    if ($roadmap === null) {
+        $roadmap = [];
+        try {
+            require_once __DIR__ . '/roadmap.php';
+            $roadmap = tylilo_roadmap_with()['items'] ?? [];
+        } catch (Throwable $e) {
+            error_log('Client updates: roadmap not read for autofill.');
+        }
+    }
+    foreach ($roadmap as $item) {
+        if (!is_array($item) || ($item['status'] ?? '') !== 'done' || ($item['area'] ?? '') !== 'Consulting' || !empty($item['archived']) || (int) ($item['updated_at'] ?? 0) <= $since) {
+            continue;
+        }
+        $line = tylilo_client_update_line_from_roadmap((string) ($item['title'] ?? ''));
+        if ($line !== '') {
+            $lines[] = [(int) $item['updated_at'], $line];
+            $onRoadmap[(int) ($item['id'] ?? 0)] = true;
+        }
+    }
+    $feedback = $sources['feedback'] ?? null;
+    if ($feedback === null) {
+        require_once __DIR__ . '/client-feedback.php';
+        $feedback = tylilo_client_feedback_all();
+    }
+    foreach ($feedback as $row) {
+        if (!is_array($row) || (int) ($row['resolved'] ?? 0) !== 1 || (int) ($row['resolved_at'] ?? 0) <= $since || isset($onRoadmap[(int) ($row['roadmap_id'] ?? 0)])) {
+            continue;
+        }
+        $lines[] = [(int) $row['resolved_at'], tylilo_client_update_line_from_feedback($row)];
+    }
+    usort($lines, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+    $items = [];
+    $seen = [];
+    foreach ($lines as [, $text]) {
+        $key = strtolower((string) preg_replace('/[^a-z0-9]+/i', '', $text));
+        if ($key === '' || isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        $items[] = mb_substr($text, 0, TYLILO_CLIENT_UPDATE_ITEM_MAX);
+        if (count($items) >= TYLILO_CLIENT_UPDATE_ITEMS_MAX) {
+            break;
+        }
+    }
+
+    return ['items' => $items, 'since' => $since];
+}
+
 function tylilo_client_update_get(int $id): ?array
 {
     foreach (tylilo_client_updates_all() as $u) {
