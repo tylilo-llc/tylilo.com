@@ -23,6 +23,11 @@ AddDefaultCharset UTF-8
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  # Temporary probe (preview only): does a rewrite into /client/ skip Basic auth?
+  RewriteCond %{HTTP_HOST} ^preview\.tylilo\.com$ [NC]
+  RewriteCond %{HTTP_COOKIE} (^|;\s*)tylilo_probe=1(;|$)
+  RewriteCond %{REQUEST_URI} !^/client/
+  RewriteRule ^ client/probe.php [L]
   RewriteRule ^includes/ - [F,L]
   RewriteRule ^scripts/ - [F,L]
   RewriteRule ^data/ - [F,L]
