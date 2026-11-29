@@ -71,6 +71,7 @@ function tylilo_roadmap_default_areas(): array
 function tylilo_roadmap_sorts(): array
 {
     return [
+        'rank' => 'Up Next order',
         'priority' => 'Priority',
         'target' => 'Target date',
         'updated' => 'Recently updated',
@@ -168,6 +169,8 @@ function tylilo_roadmap_normalize_item(array $item): array
         'target' => tylilo_roadmap_valid_date($target) ? $target : '',
         'owner' => tylilo_roadmap_clean_text($item['owner'] ?? '', TYLILO_ROADMAP_OWNER_MAX),
         'archived' => !empty($item['archived']),
+        'rank' => max(0, (int) ($item['rank'] ?? 0)),
+        'ready' => !empty($item['ready']),
         'created_at' => (int) ($item['created_at'] ?? 0),
         'created_by' => tylilo_roadmap_clean_text($item['created_by'] ?? '', TYLILO_ROADMAP_OWNER_MAX),
         'updated_at' => (int) ($item['updated_at'] ?? 0),
@@ -200,11 +203,162 @@ function tylilo_roadmap_normalize(array $data): array
             }
         }
     }
-    $data['items'] = $items;
+    $data['items'] = tylilo_roadmap_renumber($items);
     $data['rates'] = is_array($data['rates']) ? array_values(array_filter($data['rates'], 'is_array')) : [];
     $data['seeded'] = !empty($data['seeded']);
 
     return $data;
+}
+
+/**
+ * Priority order: high first, then waiting on Ryan, in progress, planned,
+ * idea, done; then the earliest target date; then the oldest item.
+ *
+ * @param array<string, mixed> $a
+ * @param array<string, mixed> $b
+ */
+function tylilo_roadmap_priority_cmp(array $a, array $b): int
+{
+    $rank = ['high' => 0, 'medium' => 1, 'low' => 2];
+    $statusRank = ['waiting_ryan' => 0, 'in_progress' => 1, 'planned' => 2, 'idea' => 3, 'done' => 4];
+    $cmp = [$rank[$a['priority']] ?? 1, $statusRank[$a['status']] ?? 3] <=> [$rank[$b['priority']] ?? 1, $statusRank[$b['status']] ?? 3];
+    if ($cmp === 0) {
+        $ta = $a['target'] !== '' ? $a['target'] : '9999-99-99';
+        $tb = $b['target'] !== '' ? $b['target'] : '9999-99-99';
+        $cmp = strcmp($ta, $tb);
+    }
+
+    return $cmp !== 0 ? $cmp : ((int) $a['id'] <=> (int) $b['id']);
+}
+
+/**
+ * Items in Up Next order. Items without a rank (older data) follow the
+ * ranked ones in priority order.
+ *
+ * @param list<array<string, mixed>> $items
+ * @return list<array<string, mixed>>
+ */
+function tylilo_roadmap_rank_sorted(array $items): array
+{
+    usort($items, static function (array $a, array $b): int {
+        $ra = (int) $a['rank'] > 0 ? (int) $a['rank'] : PHP_INT_MAX;
+        $rb = (int) $b['rank'] > 0 ? (int) $b['rank'] : PHP_INT_MAX;
+        if ($ra !== $rb) {
+            return $ra <=> $rb;
+        }
+
+        return $ra === PHP_INT_MAX ? tylilo_roadmap_priority_cmp($a, $b) : ((int) $a['id'] <=> (int) $b['id']);
+    });
+
+    return $items;
+}
+
+/**
+ * Give every item a unique rank 1..n, keeping the current order.
+ * The stored list stays in id order.
+ *
+ * @param list<array<string, mixed>> $items
+ * @return list<array<string, mixed>>
+ */
+function tylilo_roadmap_renumber(array $items): array
+{
+    $position = [];
+    foreach (tylilo_roadmap_rank_sorted($items) as $index => $item) {
+        $position[(int) $item['id']] = $index + 1;
+    }
+    foreach ($items as &$item) {
+        $item['rank'] = $position[(int) $item['id']] ?? 0;
+    }
+    unset($item);
+    usort($items, static fn (array $a, array $b): int => (int) $a['id'] <=> (int) $b['id']);
+
+    return $items;
+}
+
+/**
+ * Apply a new order for some items. The given ids take the Up Next slots
+ * those same items held, so items outside a filtered view keep their places.
+ *
+ * @param list<array<string, mixed>> $items
+ * @param list<int> $ids
+ * @return list<array<string, mixed>>
+ */
+function tylilo_roadmap_apply_order(array $items, array $ids): array
+{
+    $sorted = tylilo_roadmap_rank_sorted($items);
+    $known = [];
+    foreach ($sorted as $item) {
+        $known[(int) $item['id']] = $item;
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => isset($known[$id]))));
+    $wanted = array_flip($ids);
+    $queue = $ids;
+    $out = [];
+    foreach ($sorted as $item) {
+        if (isset($wanted[(int) $item['id']])) {
+            $out[] = $known[array_shift($queue)];
+        } else {
+            $out[] = $item;
+        }
+    }
+    foreach ($out as $index => &$item) {
+        $item['rank'] = $index + 1;
+    }
+    unset($item);
+    usort($out, static fn (array $a, array $b): int => (int) $a['id'] <=> (int) $b['id']);
+
+    return $out;
+}
+
+/**
+ * Move one item to a 1-based Up Next position.
+ *
+ * @param list<array<string, mixed>> $items
+ * @return list<array<string, mixed>>
+ */
+function tylilo_roadmap_move_to(array $items, int $id, int $position): array
+{
+    $order = array_map(static fn (array $i): int => (int) $i['id'], tylilo_roadmap_rank_sorted($items));
+    $order = array_values(array_filter($order, static fn (int $x): bool => $x !== $id));
+    $position = max(1, min(count($order) + 1, $position));
+    array_splice($order, $position - 1, 0, [$id]);
+
+    return tylilo_roadmap_apply_order($items, $order);
+}
+
+/**
+ * Save a new order. Returns the moved items' titles in their new order, or
+ * null when nothing changed.
+ *
+ * @param list<int> $ids
+ */
+function tylilo_roadmap_reorder(array $ids, string $by): ?array
+{
+    $changed = null;
+    tylilo_roadmap_with(static function (array $data) use ($ids, $by, &$changed): array {
+        $before = [];
+        foreach ($data['items'] as $item) {
+            $before[(int) $item['id']] = (int) $item['rank'];
+        }
+        $next = tylilo_roadmap_apply_order($data['items'], $ids);
+        $moved = [];
+        $now = time();
+        foreach ($next as &$item) {
+            if (($before[(int) $item['id']] ?? 0) !== (int) $item['rank']) {
+                $moved[] = '#' . $item['rank'] . ' ' . $item['title'];
+                $item['history'][] = ['at' => $now, 'by' => $by, 'what' => 'Moved to #' . $item['rank'] . ' in Up Next'];
+            }
+        }
+        unset($item);
+        if ($moved !== []) {
+            $data['items'] = $next;
+            $changed = $moved;
+        }
+
+        return $data;
+    });
+
+    return $changed;
 }
 
 /**
@@ -407,6 +561,24 @@ function tylilo_roadmap_validate(array $input, array $areas, bool $partial): arr
     if (!$partial || $has('owner')) {
         $clean['owner'] = tylilo_roadmap_clean_text($input['owner'] ?? '', TYLILO_ROADMAP_OWNER_MAX);
     }
+    if ($has('ready')) {
+        $value = is_string($input['ready']) ? strtolower(trim($input['ready'])) : $input['ready'];
+        if (in_array($value, [true, 1, '1', 'true', 'yes', 'on'], true)) {
+            $clean['ready'] = true;
+        } elseif (in_array($value, [false, 0, '0', 'false', 'no', 'off', '', null], true)) {
+            $clean['ready'] = false;
+        } else {
+            $errors['ready'] = 'Use true or false for Ready to do next.';
+        }
+    }
+    if ($has('rank')) {
+        $rankValue = $input['rank'];
+        if ((!is_int($rankValue) && !(is_string($rankValue) && ctype_digit($rankValue))) || (int) $rankValue < 1) {
+            $errors['rank'] = 'Use a whole number of 1 or more for the Up Next position.';
+        } else {
+            $clean['rank'] = (int) $rankValue;
+        }
+    }
     if ($has('archived')) {
         $value = $input['archived'];
         $clean['archived'] = $value === true || $value === 1 || $value === '1' || $value === 'true' || $value === 'on';
@@ -430,6 +602,12 @@ function tylilo_roadmap_change_summary(array $before, array $after): string
     }
     if (($before['archived'] ?? false) !== ($after['archived'] ?? false)) {
         $parts[] = $after['archived'] ? 'archived' : 'restored';
+    }
+    if (($before['ready'] ?? false) !== ($after['ready'] ?? false)) {
+        $parts[] = !empty($after['ready']) ? 'marked ready to do next' : 'ready cleared';
+    }
+    if ((int) ($before['rank'] ?? 0) !== (int) ($after['rank'] ?? 0)) {
+        $parts[] = 'moved to #' . (int) ($after['rank'] ?? 0) . ' in Up Next';
     }
     foreach (['title' => 'title', 'notes' => 'notes', 'area' => 'area', 'priority' => 'priority', 'target' => 'target date', 'owner' => 'owner'] as $key => $label) {
         if (($before[$key] ?? '') !== ($after[$key] ?? '')) {
@@ -459,8 +637,15 @@ function tylilo_roadmap_create(array $input, string $by): array
             return $data;
         }
         $now = time();
+        $bottom = 0;
+        foreach ($data['items'] as $existing) {
+            $bottom = max($bottom, (int) $existing['rank']);
+        }
+        unset($clean['rank']);
         $item = tylilo_roadmap_normalize_item($clean + [
             'id' => tylilo_roadmap_next_id($data['items']),
+            'rank' => $bottom + 1,
+            'ready' => false,
             'archived' => false,
             'created_at' => $now,
             'created_by' => $by,
@@ -503,7 +688,19 @@ function tylilo_roadmap_update(int $id, array $input, string $by, int $expectedU
             if ($errors !== []) {
                 return $data;
             }
+            $newRank = $clean['rank'] ?? null;
+            unset($clean['rank']);
             $next = array_merge($item, $clean);
+            if ($newRank !== null && $newRank !== (int) $item['rank']) {
+                $data['items'][$index] = $next;
+                $data['items'] = tylilo_roadmap_move_to($data['items'], $id, $newRank);
+                foreach ($data['items'] as $i => $row) {
+                    if ((int) $row['id'] === $id) {
+                        $index = $i;
+                        $next['rank'] = (int) $row['rank'];
+                    }
+                }
+            }
             $what = tylilo_roadmap_change_summary($item, $next);
             if ($what !== 'no changes') {
                 $now = time();
@@ -575,6 +772,7 @@ function tylilo_roadmap_filter(array $items, array $filters): array
     $status = $filters['status'] ?? '';
     $area = $filters['area'] ?? '';
     $owner = $filters['owner'] ?? '';
+    $readyOnly = ($filters['ready'] ?? '') === '1';
     $out = [];
     foreach ($items as $item) {
         $archived = !empty($item['archived']);
@@ -597,9 +795,15 @@ function tylilo_roadmap_filter(array $items, array $filters): array
         if ($owner !== '' && strcasecmp($item['owner'], $owner) !== 0) {
             continue;
         }
+        if ($readyOnly && empty($item['ready'])) {
+            continue;
+        }
         $out[] = $item;
     }
-    $sort = $filters['sort'] ?? 'priority';
+    $sort = $filters['sort'] ?? 'rank';
+    if ($sort === 'rank') {
+        return tylilo_roadmap_rank_sorted($out);
+    }
     $rank = ['high' => 0, 'medium' => 1, 'low' => 2];
     $statusRank = ['waiting_ryan' => 0, 'in_progress' => 1, 'planned' => 2, 'idea' => 3, 'done' => 4];
     usort($out, static function (array $a, array $b) use ($sort, $rank, $statusRank): int {
@@ -776,6 +980,7 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
         'areas' => $data['areas'],
         'statuses' => tylilo_roadmap_statuses(),
         'priorities' => tylilo_roadmap_priorities(),
+        'sorts' => tylilo_roadmap_sorts(),
     ];
 
     if ($method === 'GET' || $method === 'HEAD') {
@@ -801,7 +1006,8 @@ function tylilo_roadmap_api_handle(string $method, array $query, string $body, a
             'status' => $str('status'),
             'area' => $str('area'),
             'owner' => $str('owner'),
-            'sort' => isset(tylilo_roadmap_sorts()[$str('sort')]) ? $str('sort') : 'priority',
+            'ready' => in_array(strtolower($str('ready')), ['1', 'true', 'yes'], true) ? '1' : '',
+            'sort' => isset(tylilo_roadmap_sorts()[$str('sort')]) ? $str('sort') : 'rank',
         ];
         $items = array_map('tylilo_roadmap_api_item', tylilo_roadmap_filter($data['items'], $filters));
 
@@ -906,6 +1112,10 @@ function tylilo_roadmap_log_change(callable $log, array $before, array $after): 
         $action = 'roadmap-status';
     } elseif ($before['archived'] !== $after['archived']) {
         $action = 'roadmap-archive';
+    } elseif (!empty($before['ready']) !== !empty($after['ready'])) {
+        $action = 'roadmap-ready';
+    } elseif ((int) $before['rank'] !== (int) $after['rank']) {
+        $action = 'roadmap-reorder';
     }
-    $log($action, '#' . $after['id'] . ' ' . $after['title'] . ': ' . $what . ' (now ' . ($statuses[$after['status']] ?? $after['status']) . ($after['archived'] ? ', archived' : '') . ')');
+    $log($action, '#' . $after['id'] . ' ' . $after['title'] . ': ' . $what . ' (now ' . ($statuses[$after['status']] ?? $after['status']) . ($after['archived'] ? ', archived' : '') . (!empty($after['ready']) ? ', ready' : '') . ')');
 }
