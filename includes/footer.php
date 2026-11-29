@@ -18,7 +18,8 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <p class="footer-label">Help</p>
         <a href="/privacy#client-accounts">Privacy</a>
         <a href="/accessibility">Accessibility</a>
-        <a href="mailto:<?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?>">Email Tylilo, LLC</a>
+        <a href="/assets/contact/Tylilo-LLC.vcf" type="text/vcard" aria-label="Contact card for Tylilo, LLC">Contact card</a>
+        <a href="mailto:<?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?>">Email <?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?></a>
       </nav>
     </div>
     <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>

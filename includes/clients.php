@@ -1230,6 +1230,66 @@ function tylilo_client_session_end(): void
     tylilo_client_set_cookie(TYLILO_CLIENT_COOKIE, '', time() - 3600);
 }
 
+/**
+ * A signed-in client changes their password. Checks the current password
+ * (counted toward the sign-in lockout), keeps this session, and signs out
+ * every other session.
+ *
+ * @return array{ok: bool, errors: array<string, string>}
+ */
+function tylilo_client_change_password(array $current, string $old, string $new, string $again, string $ip, ?int $now = null): array
+{
+    $now ??= time();
+    $errors = [];
+    $pwError = tylilo_client_password_error($new, $again);
+    if ($pwError !== '') {
+        $errors['new_password'] = $pwError;
+    }
+    $accountId = (int) $current['account']['id'];
+    $keep = (string) ($current['session']['hash'] ?? '');
+    $ok = false;
+    tylilo_clients_with(static function (array $data) use ($accountId, $keep, $old, $new, $ip, $now, &$errors, &$ok): array {
+        foreach ($data['accounts'] as $i => $account) {
+            if ((int) $account['id'] !== $accountId) {
+                continue;
+            }
+            $ipHash = tylilo_client_ip_hash($ip, (string) $data['keys']['ip']);
+            $key = (string) ($account['username_key'] ?? '');
+            if (tylilo_client_locked($data, $ipHash, $key, $now)) {
+                $errors['current_password'] = 'Too many tries. Wait 15 minutes, then try again.';
+
+                return $data;
+            }
+            if (!password_verify($old, (string) ($account['password_hash'] ?? ''))) {
+                tylilo_client_note_attempt($data, $ipHash, $key, false, $now);
+                $errors['current_password'] = 'That is not your current password.';
+
+                return $data;
+            }
+            if ($errors !== []) {
+                return $data;
+            }
+            if (hash_equals($old, $new)) {
+                $errors['new_password'] = 'Choose a password different from your current one.';
+
+                return $data;
+            }
+            $data['accounts'][$i]['password_hash'] = password_hash($new, PASSWORD_DEFAULT);
+            $data['accounts'][$i]['password_changed_at'] = $now;
+            $data['sessions'] = array_values(array_filter($data['sessions'], static fn (array $s): bool => (int) ($s['account_id'] ?? 0) !== $accountId || hash_equals((string) $s['hash'], $keep)));
+            tylilo_client_history_add($data, (int) $account['client_id'], ['username' => 'client:' . (string) ($account['username'] ?? '')], 'client-password', 'The client changed their password (other sessions signed out)');
+            $ok = true;
+        }
+
+        return $data;
+    });
+    if ($ok) {
+        tylilo_client_activity(0, 'client:' . (string) ($current['account']['username'] ?? ''), 'client-password', 'Client #' . (int) $current['client']['id'] . ' changed their password');
+    }
+
+    return ['ok' => $ok, 'errors' => $errors];
+}
+
 /* ---------- CSRF for client pages ---------- */
 
 /**
@@ -1403,6 +1463,87 @@ function tylilo_client_safe_next(string $next): string
 
 /* ---------- Page layout for /client/ ---------- */
 
+/** Which client-area section a /client/ path belongs to ('' for none). */
+function tylilo_client_section(string $path): string
+{
+    $path = strtolower($path);
+
+    return match (true) {
+        $path === '/client/' || $path === '/client' || $path === '/client/index.php' => 'home',
+        str_starts_with($path, '/client/updates') => 'updates',
+        str_starts_with($path, '/client/feedback') => 'feedback',
+        str_starts_with($path, '/client/account') => 'account',
+        default => '',
+    };
+}
+
+/** Published updates this account has not opened What's new for yet. */
+function tylilo_client_updates_unseen(array $account): int
+{
+    if (!function_exists('tylilo_client_updates_published')) {
+        require_once __DIR__ . '/client-updates.php';
+    }
+    $seen = (int) ($account['updates_seen_at'] ?? 0);
+    $n = 0;
+    foreach (tylilo_client_updates_published() as $u) {
+        if ((int) $u['created_at'] > $seen) {
+            $n++;
+        }
+    }
+
+    return $n;
+}
+
+function tylilo_client_mark_updates_seen(int $accountId, ?int $now = null): void
+{
+    $now ??= time();
+    tylilo_clients_with(static function (array $data) use ($accountId, $now): array {
+        foreach ($data['accounts'] as &$account) {
+            if ((int) $account['id'] === $accountId) {
+                $account['updates_seen_at'] = $now;
+            }
+        }
+        unset($account);
+
+        return $data;
+    });
+}
+
+/**
+ * The client-area navigation, on every signed-in /client/ page.
+ *
+ * @return list<array{0: string, 1: string, 2: string}> [section, href, label]
+ */
+function tylilo_client_nav_items(array $current): array
+{
+    $items = [['home', '/client/', 'Account home'], ['updates', '/client/updates.php', 'What’s new']];
+    if (!function_exists('tylilo_client_feedback_open_for')) {
+        require_once __DIR__ . '/client-feedback.php';
+    }
+    if (tylilo_client_feedback_open_for($current)) {
+        $items[] = ['feedback', '/client/feedback.php', 'Feedback'];
+    }
+    $items[] = ['account', '/client/account.php', 'Your details'];
+    if (tylilo_is_preview()) {
+        $items[] = ['site', '/', 'Browse the preview site'];
+    }
+
+    return $items;
+}
+
+function tylilo_client_nav_html(array $current, string $section): string
+{
+    $unseen = $section === 'updates' ? 0 : tylilo_client_updates_unseen($current['account']);
+    $h = '<nav class="client-nav" aria-label="Client account"><ul>';
+    foreach (tylilo_client_nav_items($current) as [$key, $href, $label]) {
+        $badge = $key === 'updates' && $unseen > 0 ? ' <span class="client-nav-badge">' . $unseen . ' new</span>' : '';
+        $h .= '<li><a href="' . $href . '"' . ($key === $section ? ' aria-current="page"' : '') . '>' . tylilo_e($label) . $badge . '</a></li>';
+    }
+    $h .= '<li class="client-nav-out"><form method="post" action="/client/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_client_csrf()) . '"><button type="submit">Sign out</button></form></li>';
+
+    return $h . '</ul></nav>';
+}
+
 function tylilo_client_layout(string $title, string $main, ?array $current = null): void
 {
     global $cspNonce;
@@ -1412,14 +1553,22 @@ function tylilo_client_layout(string $title, string $main, ?array $current = nul
     $pageDescription = 'Sign in to your Tylilo, LLC client account.';
     $pageCanonical = '';
     $pageRobots = 'noindex, nofollow';
+    $section = tylilo_client_section((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/client/'), PHP_URL_PATH));
     require __DIR__ . '/head.php';
-    echo '<body class="client-page">';
+    echo '<body class="client-page' . ($current !== null ? ' client-signed-in' : '') . '">';
     echo '<a class="skip-link" href="#main">Skip to content</a>';
     echo '<header class="hero">';
     require __DIR__ . '/topbar.php';
     echo '</header>';
+    if ($current !== null) {
+        echo '<div class="client-nav-bar"><div class="wrap client-nav-wrap">' . tylilo_client_nav_html($current, $section) . '</div></div>';
+    }
     echo '<main id="main" tabindex="-1"><div class="wrap client-wrap">';
-    echo '<p class="kicker client-kicker">Client account</p>';
+    if ($current !== null && $section !== 'home') {
+        echo '<nav class="client-crumbs" aria-label="Breadcrumb"><ol><li><a href="/client/">Your account</a></li><li><span aria-current="page">' . tylilo_e($title) . '</span></li></ol></nav>';
+    } else {
+        echo '<p class="kicker client-kicker">Client account</p>';
+    }
     echo '<h1 class="tagline">' . tylilo_e($title) . '</h1>';
     echo $main;
     echo '</div></main>';

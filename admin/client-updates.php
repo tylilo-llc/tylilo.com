@@ -159,20 +159,17 @@ if ($viewId > 0) {
         $html .= '<pre class="client-update-email" tabindex="0" aria-label="Email text">' . tylilo_e($mail['text']) . '</pre>';
         $html .= '<h3>Who gets it</h3>';
         if ($r['send'] === []) {
-            $html .= '<p>Nobody right now. Update emails go to Active clients who have set up their sign-in, have update emails on, and have not turned them off.</p>';
+            $html .= '<div class="form-status error client-update-nobody" role="status"><p><strong>Nobody gets this email right now.</strong> Update emails go to Active clients who have set up their sign-in, have update emails on, and have not turned them off.' . ($r['skip'] !== [] ? ' Fix one of these to send it:' : ' There are no clients yet.') . '</p>'
+                . ($r['skip'] !== [] ? tylilo_client_updates_skip_html($r['skip']) : '') . '</div>';
         } else {
             $html .= '<ul class="client-update-who">';
             foreach ($r['send'] as $row) {
                 $html .= '<li>' . tylilo_e($row['name']) . ' · ' . tylilo_e($row['email']) . '</li>';
             }
             $html .= '</ul>';
-        }
-        if ($r['skip'] !== []) {
-            $html .= '<details><summary>Not sent to ' . count($r['skip']) . ' client' . (count($r['skip']) === 1 ? '' : 's') . '</summary><ul>';
-            foreach ($r['skip'] as $row) {
-                $html .= '<li>' . tylilo_e($row['name']) . ': ' . tylilo_e($row['reason']) . '</li>';
+            if ($r['skip'] !== []) {
+                $html .= '<h3>Not sent to ' . count($r['skip']) . ' client' . (count($r['skip']) === 1 ? '' : 's') . '</h3>' . tylilo_client_updates_skip_html($r['skip']);
             }
-            $html .= '</ul></details>';
         }
         if ($r['send'] !== []) {
             $n = count($r['send']);

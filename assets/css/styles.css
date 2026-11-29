@@ -3646,3 +3646,47 @@ html.signal[data-theme="dark"] .client-feedback-row.is-unread { border-left-colo
 .notify-event label { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-weight: 600; line-height: 1.4; }
 .notify-event label input[type="checkbox"] { margin: 0.15rem 0 0; flex: 0 0 auto; width: 1.125rem; height: 1.125rem; }
 .notify-event .field-hint { margin: 2px 0 0 calc(1.125rem + 10px); }
+
+/* Client area navigation (every signed-in /client/ page) */
+.client-nav-bar { background: var(--card-bg); border-bottom: 1px solid var(--line, #5C6B80); }
+.client-nav-wrap { padding-top: 8px; padding-bottom: 8px; }
+.client-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.client-nav li { margin: 0; }
+.client-nav a,
+.client-nav button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.client-nav a:hover,
+.client-nav button:hover { border-color: var(--line, #5C6B80); }
+.client-nav a[aria-current="page"] { background: var(--btn2-bg); color: var(--btn2-text); border-color: var(--btn2-bg); }
+.client-nav a:focus-visible,
+.client-nav button:focus-visible,
+.client-crumbs a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.client-nav form { margin: 0; }
+.client-nav .client-nav-out { margin-left: auto; }
+.client-nav .client-nav-out button { border-color: var(--line, #5C6B80); }
+.client-nav-badge { display: inline-block; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: var(--card-bg); font-size: 0.75rem; font-weight: 800; line-height: 1.5; }
+.client-nav a[aria-current="page"] .client-nav-badge { background: var(--btn2-text); color: var(--btn2-bg); }
+@media (max-width: 560px) {
+  .client-nav ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .client-nav a,
+  .client-nav button { width: 100%; justify-content: flex-start; padding: 0 10px; }
+  .client-nav .client-nav-out { margin-left: 0; }
+}
+.client-crumbs { margin: 0 0 8px; font-size: 0.875rem; }
+.client-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.client-crumbs li + li::before { content: "›"; margin-right: 6px; color: var(--muted); }
+.client-crumbs a { display: inline-flex; align-items: center; min-height: 24px; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 0.16em; }
+.client-crumbs [aria-current="page"] { color: var(--muted); }
+html.signal.client body.client-signed-in .client-wrap,
+body.client-signed-in .client-wrap { max-width: 760px; }
+.client-dash { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px; }
+html.signal.client .client-dash .client-card { margin-top: 0; display: flex; flex-direction: column; }
+.client-dash-card h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.client-dash-card .client-actions { margin-top: auto; padding-top: 12px; }
+.client-view-note .client-view-who { color: var(--hero-muted); }
+.client-view-note .client-view-back { font-weight: 700; }
+
+/* Client updates: skipped clients and how to fix each, shown inline */
+.client-update-skip { margin: 8px 0 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+.client-update-skip a { font-weight: 700; text-decoration: underline; text-underline-offset: 0.16em; display: inline-flex; align-items: center; min-height: 24px; }
+.client-update-nobody { margin: 12px 0 0; }
+.client-update-nobody p { margin: 0; }

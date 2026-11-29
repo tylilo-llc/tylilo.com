@@ -26,4 +26,10 @@ return [
     ['at' => '2026-11-29 16:43', 'text' => 'A new What’s new page in your account lists recent changes.'],
     ['at' => '2026-11-29 16:43', 'text' => 'You can turn update emails on or off from the What’s new page.'],
     ['at' => '2026-11-29 17:06', 'text' => 'The Sign in link at the bottom of every page now opens the client sign-in.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'Every page in your account now has the same menu: Account home, What’s new, Feedback, Your details, and Sign out.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'Your account home is now a set of cards that link to each part of your account.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'What’s new in the menu shows how many updates you have not seen yet.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'A new Your details page shows what we hold for your account and lets you change your password.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'While you browse the site, a Back to your account link is always at the top.'],
+    ['at' => '2026-11-29 17:46', 'text' => 'The footer has a contact card you can save to your phone or computer.'],
 ];

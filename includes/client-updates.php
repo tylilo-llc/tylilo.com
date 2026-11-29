@@ -398,6 +398,39 @@ function tylilo_client_updates_skip_reason(array $client, ?array $account): stri
 }
 
 /**
+ * How to fix a skip reason: [what to do, admin link or ''].
+ *
+ * @return array{0: string, 1: string}
+ */
+function tylilo_client_updates_skip_fix(string $reason, int $clientId): array
+{
+    $rec = '/admin/clients.php?id=' . $clientId;
+
+    return match ($reason) {
+        'not Active' => ['Change the status to Active', $rec . '&edit=1#c-status'],
+        'sign-in not set up' => ['Send or resend the invite', $rec . '#client-signin'],
+        'turned off in admin' => ['Turn update emails on', $rec . '#client-updates'],
+        'no email' => ['Add an email address', $rec . '&edit=1#c-email'],
+        'the client turned these emails off' => ['Only the client can turn them back on, from their What’s new page', ''],
+        'already emailed' => ['Already has this update', ''],
+        default => ['', ''],
+    };
+}
+
+/** Skip list as HTML: each client, the reason, and a fix link where there is one. */
+function tylilo_client_updates_skip_html(array $skip): string
+{
+    $h = '<ul class="client-update-skip">';
+    foreach ($skip as $row) {
+        [$fix, $href] = tylilo_client_updates_skip_fix($row['reason'], (int) $row['client_id']);
+        $h .= '<li><a href="/admin/clients.php?id=' . (int) $row['client_id'] . '"><strong>' . tylilo_e($row['name']) . '</strong></a>: ' . tylilo_e($row['reason'])
+            . ($fix !== '' ? ' · ' . ($href !== '' ? '<a href="' . tylilo_e($href) . '">' . tylilo_e($fix) . '</a>' : '<span class="muted">' . tylilo_e($fix) . '</span>') : '') . '</li>';
+    }
+
+    return $h . '</ul>';
+}
+
+/**
  * Active clients who would get this update, and those skipped.
  *
  * @return array{send: list<array{client_id: int, name: string, email: string, contact: string}>, skip: list<array{client_id: int, name: string, reason: string}>}

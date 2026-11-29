@@ -37,44 +37,32 @@ if ($current !== null) {
     if (isset($_GET['setup'])) {
         $html .= '<div class="form-status success" role="status"><p>Your account is ready. You are signed in.</p></div>';
     }
-    $html .= '<div class="card client-card">';
-    $html .= '<h2>Welcome' . ($name !== '' ? ', ' . tylilo_e($name) : '') . '</h2>';
-    $html .= '<p>You are signed in to your Tylilo, LLC client account' . (tylilo_is_preview() ? ' on the preview site' : '') . '.</p>';
-    if (tylilo_is_preview()) {
-        $html .= '<p>While you are signed in, you can browse the preview site to test it. Nothing you do there affects the live site.</p>';
-        $html .= '<p class="client-actions"><a class="btn send" href="/">Browse the preview site</a></p>';
-    }
-    $html .= '</div>';
+    require_once dirname(__DIR__) . '/includes/client-updates.php';
+    $html .= '<section class="card client-card client-welcome" aria-labelledby="welcome-title">';
+    $html .= '<h2 id="welcome-title">Welcome' . ($name !== '' ? ', ' . tylilo_e($name) : '') . '</h2>';
+    $html .= '<p>You are signed in to your Tylilo, LLC client account' . (tylilo_is_preview() ? ' on the preview site' : '') . ' as <strong>' . tylilo_e((string) ($a['username'] ?? '')) . '</strong>.</p>';
+    $html .= '</section>';
+    $tiles = [];
+    $latest = tylilo_client_updates_published()[0] ?? null;
+    $unseen = tylilo_client_updates_unseen($a);
+    $tiles[] = ['updates', '/client/updates.php', 'What’s new' . ($unseen > 0 ? ' <span class="client-nav-badge">' . $unseen . ' new</span>' : ''),
+        $latest !== null ? 'Latest: ' . tylilo_e($latest['title']) . ' (' . tylilo_e(tylilo_client_when($latest['created_at'])) . ').' : 'Changes to your client area will be listed here.', 'See what’s new'];
     if (function_exists('tylilo_client_feedback_open_for') && tylilo_client_feedback_open_for($current)) {
         $mineCount = count(tylilo_client_feedback_for_account((int) $a['id']));
-        $html .= '<div class="card client-card"><h2>Feedback on the site</h2>';
-        $html .= '<p>You can leave comments and feedback on any page you can see. Use “Comment on this page” at the top of each page, or open the feedback page.</p>';
-        $html .= '<p>' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')) . '</p>';
-        $html .= '<p class="client-actions"><a class="btn" href="/client/feedback.php">Open feedback</a></p></div>';
+        $tiles[] = ['feedback', '/client/feedback.php', 'Feedback on the site',
+            'Leave comments on any page with “Comment on this page” at the top. ' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')), 'Open feedback'];
     }
-    require_once dirname(__DIR__) . '/includes/client-updates.php';
-    $latest = tylilo_client_updates_published()[0] ?? null;
-    $html .= '<div class="card client-card"><h2>What’s new</h2>';
-    $html .= $latest !== null
-        ? '<p>Latest: <strong>' . tylilo_e($latest['title']) . '</strong> (' . tylilo_e(tylilo_client_when($latest['created_at'])) . ').</p>'
-        : '<p>Changes to your client area will be listed here.</p>';
-    $html .= '<p class="client-actions"><a class="btn" href="/client/updates.php">See what’s new</a></p></div>';
-    $html .= '<div class="card client-card"><h2>Your details</h2><dl class="client-details">';
-    $rows = [
-        'Client' => (string) ($c['name'] ?? ''),
-        'Company' => (string) ($c['company'] ?? ''),
-        'Name' => $name,
-        'Username' => (string) ($a['username'] ?? ''),
-        'Email' => (string) ($a['email'] ?? ''),
-        'Phone' => (string) ($a['phone'] ?? ''),
-        'Last sign-in' => tylilo_client_when((int) ($a['last_sign_in_at'] ?? 0)),
-    ];
-    foreach ($rows as $label => $value) {
-        $html .= '<dt>' . tylilo_e($label) . '</dt><dd>' . ($value !== '' ? tylilo_e($value) : '<span class="muted">Not given</span>') . '</dd>';
+    $tiles[] = ['account', '/client/account.php', 'Your details', 'See the details we hold, change your password, and manage update emails.', 'Open your details'];
+    if (tylilo_is_preview()) {
+        $tiles[] = ['site', '/', 'Browse the preview site', 'Try the new site while you are signed in. Nothing you do there affects the live site.', 'Browse the preview site'];
     }
-    $html .= '</dl><p class="muted">To change these details or close your account, email <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>.</p></div>';
-    $html .= '<div class="card client-card"><h2>Sign out</h2><p>Signing out ends this session on this device.</p>';
-    $html .= '<form method="post" action="/client/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_client_csrf()) . '"><button class="btn" type="submit">Sign out</button></form></div>';
+    $html .= '<ul class="client-dash">';
+    foreach ($tiles as [$key, $href, $title, $text, $cta]) {
+        $id = 'dash-' . $key;
+        $html .= '<li class="card client-card client-dash-card"><h2 id="' . $id . '">' . $title . '</h2><p>' . $text . '</p>'
+            . '<p class="client-actions"><a class="btn' . ($key === 'site' ? ' send' : '') . '" href="' . $href . '">' . $cta . '</a></p></li>';
+    }
+    $html .= '</ul>';
     tylilo_client_layout('Your account', $html, $current);
     exit;
 }
