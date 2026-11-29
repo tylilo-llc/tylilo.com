@@ -16,6 +16,12 @@ if (PHP_SAPI !== 'cli-server' || getenv('TYLILO_TEST_LOGIN') !== '1') {
     exit;
 }
 
+// Test-only mail sink: update emails are written to a file, never sent.
+$tyliloSink = getenv('TYLILO_SMTP_TEST_SINK');
+if (is_string($tyliloSink) && $tyliloSink !== '' && !defined('TYLILO_SMTP_TEST_SINK')) {
+    define('TYLILO_SMTP_TEST_SINK', $tyliloSink);
+}
+
 $root = dirname(__DIR__);
 $uri = rawurldecode((string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'));
 

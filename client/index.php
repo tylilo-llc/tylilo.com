@@ -52,6 +52,13 @@ if ($current !== null) {
         $html .= '<p>' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')) . '</p>';
         $html .= '<p class="client-actions"><a class="btn" href="/client/feedback.php">Open feedback</a></p></div>';
     }
+    require_once dirname(__DIR__) . '/includes/client-updates.php';
+    $latest = tylilo_client_updates_published()[0] ?? null;
+    $html .= '<div class="card client-card"><h2>What’s new</h2>';
+    $html .= $latest !== null
+        ? '<p>Latest: <strong>' . tylilo_e($latest['title']) . '</strong> (' . tylilo_e(tylilo_client_when($latest['created_at'])) . ').</p>'
+        : '<p>Changes to your client area will be listed here.</p>';
+    $html .= '<p class="client-actions"><a class="btn" href="/client/updates.php">See what’s new</a></p></div>';
     $html .= '<div class="card client-card"><h2>Your details</h2><dl class="client-details">';
     $rows = [
         'Client' => (string) ($c['name'] ?? ''),
