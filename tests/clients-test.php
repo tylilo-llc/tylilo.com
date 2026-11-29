@@ -339,15 +339,16 @@ check(tylilo_client_feedback_page('/inquiry') === '/inquiry' && tylilo_client_fe
     && tylilo_client_feedback_page('/arcade/') === '' && tylilo_client_feedback_page('/beta/x') === '' && tylilo_client_feedback_page('/admin/') === '' && tylilo_client_feedback_page('//evil.test') === '', 'feedback pages are consulting-side paths only (no Arcade, beta, or admin)');
 $hostBefore = $_SERVER['HTTP_HOST'] ?? null;
 $_SERVER['HTTP_HOST'] = 'tylilo.com';
-$offLive = !tylilo_client_feedback_enabled();
+$offLive = !tylilo_client_feedback_default() && tylilo_client_feedback_enabled();
 $_SERVER['HTTP_HOST'] = 'preview.tylilo.com';
-$onPreview = tylilo_client_feedback_enabled();
+$onPreview = tylilo_client_feedback_default();
 if ($hostBefore === null) {
     unset($_SERVER['HTTP_HOST']);
 } else {
     $_SERVER['HTTP_HOST'] = $hostBefore;
 }
-check($offLive && $onPreview && TYLILO_CLIENT_FEEDBACK_ON === true, 'client feedback is on for the preview only, behind one flag');
+check($offLive && $onPreview && TYLILO_CLIENT_FEEDBACK_ON === true, 'new clients get feedback on during the preview and off on the live site; the master switch stays on');
+check(tylilo_client_feedback_allowed(['feedback_on' => 1]) && !tylilo_client_feedback_allowed(['feedback_on' => 0]) && !tylilo_client_feedback_allowed(null), 'a stored per-client setting wins');
 
 function http_multipart(string $url, array $cookies, array $fields, array $files): array
 {
@@ -422,6 +423,9 @@ foreach (tylilo_clients_read()['accounts'] as $acct) {
 }
 $anaPair = tylilo_client_get((int) $anaAccount['client_id']);
 $anaCurrent = ['account' => $anaAccount, 'client' => $anaPair['client'] ?? ['id' => (int) $anaAccount['client_id'], 'name' => 'Acme Co', 'company' => '']];
+[$anaBlocked, $anaBlockErr] = tylilo_client_feedback_create($anaCurrent, ['page' => '/', 'type' => 'comment', 'text' => 'blocked'], []);
+check($anaBlocked === 0 && str_contains($anaBlockErr, 'not turned on'), 'a client made off the preview cannot send feedback until it is turned on');
+tylilo_client_set_feedback((int) $anaAccount['client_id'], true, ['id' => 1, 'username' => 'ryan']);
 [$anaFb, $anaErr] = tylilo_client_feedback_create($anaCurrent, ['page' => '/', 'type' => 'comment', 'text' => 'Acme private note about the home page'], []);
 check($anaFb > 0 && $anaErr === '', 'a second client can send feedback too');
 [$s, $body] = http('GET', '/client/feedback.php', $client);
@@ -479,6 +483,72 @@ $filePath = tylilo_feedback_file_path($file);
 [$s, $body] = http('GET', '/client/feedback.php?edit=' . $fb1, $client);
 [$s, , $h] = http('POST', '/client/feedback.php', $client, ['csrf' => csrf_from($body, 'client-feedback-delete'), 'action' => 'delete', 'id' => (string) $fb1]);
 check($s === 303 && tylilo_client_feedback_get($fb1) === null && $filePath !== null && !is_file($filePath), 'a client can delete their own feedback, and its files go too');
+
+// Per-client "Client can leave feedback".
+check((int) (tylilo_client_get($dana)['client']['feedback_on'] ?? -1) === 1, 'a client added on the preview has feedback on, stored on the record');
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+check(str_contains($body, 'Client can leave feedback</dt><dd>On') && str_contains($body, 'Turn feedback off'), 'the client record shows the feedback setting');
+[$s, , $h] = http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body, 'client-feedback-setting'), 'action' => 'feedback_off', 'id' => (string) $dana], $basic);
+check($s === 303 && (int) tylilo_client_get($dana)['client']['feedback_on'] === 0, 'an admin turns feedback off for one client');
+[$s, $body] = http('GET', '/admin/activity.php', $ryanJar, [], $basic);
+check(str_contains($body, 'site feedback turned off'), 'turning feedback off is in the Activity log');
+[$s, $body] = http('GET', '/', $client);
+check($s === 200 && !str_contains($body, 'Comment on this page'), 'with feedback off, pages do not offer "Comment on this page"');
+[$s, $body] = http('GET', '/client/', $client);
+check(!str_contains($body, 'Feedback on the site'), 'with feedback off, the account page has no Feedback card');
+[$s, $body] = http('GET', '/client/feedback.php', $client);
+check(str_contains($body, 'Feedback is not turned on') && !str_contains($body, 'name="action" value="send"') && str_contains($body, 'Add a services page, please.') && !str_contains($body, 'Edit or delete'), 'with feedback off, the client reads past feedback but cannot send or edit');
+$countBefore = count(tylilo_client_feedback_all());
+[$s] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'send', 'page' => 'general', 'type' => 'comment', 'text' => 'Should be refused']);
+[$s2] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'delete', 'id' => (string) $fb2]);
+check($s === 403 && $s2 === 403 && count(tylilo_client_feedback_all()) === $countBefore && tylilo_client_feedback_get($fb2) !== null, 'with feedback off, sending and deleting are refused');
+[$s, $body] = http('GET', '/client/feedback.php?edit=' . $fb2, $client);
+check(!str_contains($body, 'Edit your feedback'), 'with feedback off, the edit form does not open');
+[$s, $body] = http('GET', '/admin/client-feedback.php?id=' . $fb2, $ryanJar, [], $basic);
+check(str_contains($body, 'Add a services page, please.'), 'items already sent stay visible in admin');
+[$s, $body] = http('GET', '/admin/clients.php?id=' . $dana, $ryanJar, [], $basic);
+http('POST', '/admin/clients.php?id=' . $dana, $ryanJar, ['csrf' => csrf_from($body, 'client-feedback-setting'), 'action' => 'feedback_on', 'id' => (string) $dana], $basic);
+[$s, $body] = http('GET', '/', $client);
+check((int) tylilo_client_get($dana)['client']['feedback_on'] === 1 && str_contains($body, 'Comment on this page'), 'turning it back on restores the link');
+// Launch keeps the stored value: on the live host, a stored 1 stays on and a new client starts off.
+$hostBefore2 = $_SERVER['HTTP_HOST'] ?? null;
+$_SERVER['HTTP_HOST'] = 'tylilo.com';
+$liveKeeps = tylilo_client_feedback_allowed(tylilo_client_get($dana)['client']);
+[$liveClean] = tylilo_client_clean(['name' => 'Live Co', 'contact_name' => 'Lia', 'email' => 'lia@live.test', 'status' => 'prospect']);
+[$liveId] = tylilo_client_create($liveClean, ['type' => 'manual', 'ref' => '', 'label' => ''], ['id' => 1, 'username' => 'ryan']);
+$liveNew = tylilo_client_get($liveId)['client'];
+if ($hostBefore2 === null) {
+    unset($_SERVER['HTTP_HOST']);
+} else {
+    $_SERVER['HTTP_HOST'] = $hostBefore2;
+}
+check($liveKeeps && (int) ($liveNew['feedback_on'] ?? -1) === 0, 'after launch, preview clients keep feedback on and new clients start with it off');
+// Existing preview clients without the setting are stored as on.
+tylilo_clients_with(static function (array $d) use ($liveId): array {
+    foreach ($d['clients'] as &$c) {
+        if ((int) $c['id'] === $liveId) {
+            unset($c['feedback_on']);
+        }
+    }
+    unset($c);
+
+    return $d;
+});
+$_SERVER['HTTP_HOST'] = 'preview.tylilo.com';
+tylilo_clients_read();
+if ($hostBefore2 === null) {
+    unset($_SERVER['HTTP_HOST']);
+} else {
+    $_SERVER['HTTP_HOST'] = $hostBefore2;
+}
+check((int) (tylilo_client_get($liveId)['client']['feedback_on'] ?? -1) === 1, 'existing preview clients without the setting are saved with feedback on');
+// Admin pages carry one quiet footer line, not the public footer.
+[$s, $body] = http('GET', '/admin/', $ryanJar, [], $basic);
+$foot = substr($body, (int) strpos($body, '<footer'));
+check(str_contains($foot, 'admin-footer') && str_contains($foot, 'Signed in as <strong>ryan</strong>') && str_contains($foot, 'Preview site') && str_contains($foot, 'href="/privacy"')
+    && !str_contains($foot, 'UDLR Arcade') && !str_contains($foot, 'footer-pro') && substr_count($body, '<footer') === 1, 'admin pages show one short footer line instead of the public footer');
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, 'footer-pro footer-admin') && str_contains($body, 'Client account') && !str_contains($body, '/arcade/'), 'the client area keeps its footer, without the Arcade');
 
 // Rate limit.
 $limited = '';

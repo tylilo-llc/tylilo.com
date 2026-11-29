@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Client feedback (preview only, until launch).
+ * Client feedback.
  *
  * Signed-in client accounts can leave comments and feedback about the pages
  * they can browse on the preview. Items live in clients.json under
@@ -11,9 +11,12 @@ declare(strict_types=1);
  * Clients permission read them at /admin/client-feedback.php, with a per-admin
  * unread count on the menu.
  *
- * Off switch: set TYLILO_CLIENT_FEEDBACK_ON to false. It is also off anywhere
- * but the preview host, so it does not open on tylilo.com when the preview
- * replaces the live site. Existing items stay readable in admin.
+ * Each client has its own "Client can leave feedback" setting
+ * (clients.json, clients[].feedback_on), changed in admin under Clients. New
+ * clients get it on while the site is the preview and off on the live site;
+ * clients made during the preview keep their stored value after launch.
+ * Master switch: set TYLILO_CLIENT_FEEDBACK_ON to false to close feedback
+ * for every client at once. Existing items stay readable in admin.
  */
 
 if (!defined('TYLILO_BOOTSTRAPPED')) {
@@ -29,9 +32,20 @@ const TYLILO_CLIENT_FEEDBACK_TEXT_MAX = 5000;
 const TYLILO_CLIENT_FEEDBACK_PER_HOUR = 20;
 const TYLILO_CLIENT_FEEDBACK_PER_CLIENT = 500;
 
+/** The master switch (on unless TYLILO_CLIENT_FEEDBACK_ON is false). */
 function tylilo_client_feedback_enabled(): bool
 {
-    return TYLILO_CLIENT_FEEDBACK_ON && tylilo_is_preview();
+    return TYLILO_CLIENT_FEEDBACK_ON;
+}
+
+/**
+ * Whether this signed-in client may send feedback now.
+ *
+ * @param array<string, mixed>|null $current from tylilo_client_current()
+ */
+function tylilo_client_feedback_open_for(?array $current): bool
+{
+    return $current !== null && tylilo_client_feedback_enabled() && tylilo_client_feedback_allowed(is_array($current['client'] ?? null) ? $current['client'] : null);
 }
 
 /** @return array<string, string> */
@@ -219,6 +233,17 @@ function tylilo_client_feedback_create(array $current, array $clean, array $atta
     $newId = 0;
     $error = '';
     tylilo_clients_with(static function (array $data) use ($account, $client, $accountId, $clientId, $clean, $attachments, $now, &$newId, &$error): array {
+        $stored = null;
+        foreach ($data['clients'] as $row) {
+            if ((int) ($row['id'] ?? 0) === $clientId) {
+                $stored = $row;
+            }
+        }
+        if (!tylilo_client_feedback_enabled() || !tylilo_client_feedback_allowed($stored)) {
+            $error = 'Feedback is not turned on for your account.';
+
+            return $data;
+        }
         $recent = 0;
         $total = 0;
         foreach ($data['feedback'] as $item) {

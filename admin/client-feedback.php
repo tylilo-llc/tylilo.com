@@ -74,7 +74,11 @@ if ($viewId > 0) {
     $html .= '<p><a href="/admin/client-feedback.php">← All client feedback</a></p>';
     $roadmapId = (int) $row['roadmap_id'];
     if ($roadmapId > 0 && (int) ($_GET['roadmap'] ?? 0) === $roadmapId) {
-        $html .= '<div class="form-status success" role="status"><p>Added to the roadmap as <a href="/admin/roadmap.php?id=' . $roadmapId . '">#' . $roadmapId . '</a>.</p></div>';
+        $html .= '<div class="form-status success client-feedback-added" role="status"><p>Added to the roadmap as <a href="/admin/roadmap.php?id=' . $roadmapId . '">#' . $roadmapId . '</a>' . ($row['resolved'] === 1 ? ', and this feedback is marked done.' : '. This feedback is still open.') . '</p>';
+        if ($row['resolved'] !== 1) {
+            $html .= '<form method="post" action="/admin/client-feedback.php"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="id" value="' . $viewId . '"><input type="hidden" name="action" value="done"><button class="btn send" type="submit">Mark this feedback done</button></form>';
+        }
+        $html .= '</div>';
     }
     $html .= '<article class="card client-feedback-item">';
     $html .= '<p class="client-feedback-from"><span class="client-pill">From a client</span> ' . tylilo_e($from($row)) . '</p>';
@@ -125,7 +129,7 @@ if ($notice !== '') {
     $html .= '<div class="form-status success" role="status"><p>' . tylilo_e($notice) . '</p></div>';
 }
 $html .= '<div class="card"><p class="client-feedback-summary"><strong>' . ($unread === 0 ? 'No unread client feedback' : ($unread === 1 ? '1 unread' : $unread . ' unread')) . '</strong>, ' . count($all) . ' in total.</p>';
-$html .= '<p>Comments and feedback that signed-in clients leave on the preview site. Opening one marks it read for you.</p>';
+$html .= '<p>Comments and feedback from signed-in clients. Each client’s feedback is turned on or off on their client record. Opening one marks it read for you.</p>';
 if (!tylilo_client_feedback_enabled()) {
     $html .= '<p><strong>Client feedback is turned off.</strong> Clients cannot send new feedback. Items already sent stay here.</p>';
 }

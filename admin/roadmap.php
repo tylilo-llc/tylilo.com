@@ -185,7 +185,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $log('roadmap-create', '#' . $item['id'] . ' ' . $item['title'] . ' (' . $statuses[$item['status']] . ')');
                     if ($fromFeedback !== null) {
                         tylilo_client_feedback_set_roadmap((int) $fromFeedback['id'], (int) $item['id'], (string) $item['title'], $myName);
-                        $log('client-feedback-roadmap', 'Client feedback #' . (int) $fromFeedback['id'] . ' became roadmap item #' . (int) $item['id']);
+                        $alsoDone = ($_POST['feedback_done'] ?? '') === '1' && (int) $fromFeedback['resolved'] !== 1;
+                        if ($alsoDone) {
+                            tylilo_client_feedback_set_resolved((int) $fromFeedback['id'], true);
+                            $log('client-feedback-done', 'Client feedback #' . (int) $fromFeedback['id']);
+                        }
+                        $log('client-feedback-roadmap', 'Client feedback #' . (int) $fromFeedback['id'] . ' became roadmap item #' . (int) $item['id'] . ($alsoDone ? ' and was marked done' : ''));
                         header('Location: /admin/client-feedback.php?id=' . (int) $fromFeedback['id'] . '&roadmap=' . (int) $item['id'], true, 303);
                         exit;
                     }
@@ -434,6 +439,11 @@ if ($showForm) {
     $readyChecked = $formValues !== null ? !empty($formValues['ready']) : !empty($editing['ready'] ?? false);
     $html .= '<div class="roadmap-ready-field"><label><input type="checkbox" name="ready" value="1" aria-describedby="rm-ready-hint"' . ($readyChecked ? ' checked' : '') . '> Ready to do next</label>';
     $html .= '<p class="roadmap-hint muted" id="rm-ready-hint">Tick this when the assistant may do this item with the next update. The Up Next order alone does not mean it is ready.</p></div>';
+    if (!$isEdit && $fromFeedback !== null && (int) $fromFeedback['resolved'] !== 1) {
+        $doneChecked = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') ? ($_POST['feedback_done'] ?? '') === '1' : true;
+        $html .= '<div class="roadmap-ready-field"><label><input type="checkbox" name="feedback_done" value="1" aria-describedby="rm-fbdone-hint"' . ($doneChecked ? ' checked' : '') . '> Also mark this feedback done</label>';
+        $html .= '<p class="roadmap-hint muted" id="rm-fbdone-hint">Marks client feedback #' . (int) $fromFeedback['id'] . ' done when you add the item. The client sees it as marked done. Nothing changes if you leave this page without adding the item.</p></div>';
+    }
     if ($isEdit) {
         $html .= '<p class="roadmap-position">Up Next position: <strong>#' . (int) $editing['rank'] . '</strong> of ' . count($data['items']) . '. Change it by dragging or with Move up and Move down on the roadmap list.</p>';
         $archived = $formValues !== null ? !empty($formValues['archived']) : !empty($editing['archived']);

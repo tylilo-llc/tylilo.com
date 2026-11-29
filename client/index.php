@@ -45,10 +45,10 @@ if ($current !== null) {
         $html .= '<p class="client-actions"><a class="btn send" href="/">Browse the preview site</a></p>';
     }
     $html .= '</div>';
-    if (function_exists('tylilo_client_feedback_enabled') && tylilo_client_feedback_enabled()) {
+    if (function_exists('tylilo_client_feedback_open_for') && tylilo_client_feedback_open_for($current)) {
         $mineCount = count(tylilo_client_feedback_for_account((int) $a['id']));
         $html .= '<div class="card client-card"><h2>Feedback on the site</h2>';
-        $html .= '<p>Until the new site launches, you can leave comments and feedback on any page you can see. Use “Comment on this page” at the top of each page, or open the feedback page.</p>';
+        $html .= '<p>You can leave comments and feedback on any page you can see. Use “Comment on this page” at the top of each page, or open the feedback page.</p>';
         $html .= '<p>' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')) . '</p>';
         $html .= '<p class="client-actions"><a class="btn" href="/client/feedback.php">Open feedback</a></p></div>';
     }

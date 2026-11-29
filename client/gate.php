@@ -74,6 +74,7 @@ foreach ($tyliloGateRoute['get'] ?? [] as $tyliloGateKey => $tyliloGateValue) {
     $_REQUEST[$tyliloGateKey] = $tyliloGateValue;
 }
 define('TYLILO_CLIENT_VIEW', (string) ($tyliloGateClient['account']['contact_name'] ?? ''));
+define('TYLILO_CLIENT_FEEDBACK_HERE', tylilo_client_feedback_open_for($tyliloGateClient));
 $tyliloGateRel = substr($tyliloGateFile, strlen(dirname(__DIR__)));
 $_SERVER['SCRIPT_FILENAME'] = $tyliloGateFile;
 $_SERVER['SCRIPT_NAME'] = $tyliloGateRel;

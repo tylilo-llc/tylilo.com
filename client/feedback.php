@@ -15,17 +15,18 @@ if ($current === null) {
     header('Location: /client/?next=' . rawurlencode($back), true, 303);
     exit;
 }
-if (!tylilo_client_feedback_enabled()) {
-    http_response_code(404);
-    tylilo_client_layout('Feedback', '<div class="card client-card" role="status"><h2>Feedback is closed</h2><p>Site feedback from client accounts is not open right now. You can still email <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>.</p><p><a href="/client/">Back to your account</a></p></div>', $current);
-    exit;
+// Feedback is a per-client setting. When it is off, the client can still
+// read what they sent, but cannot send, edit, or delete.
+$feedbackOpen = tylilo_client_feedback_open_for($current);
+if (!$feedbackOpen && tylilo_client_is_post()) {
+    http_response_code(403);
 }
 
 $accountId = (int) $current['account']['id'];
 $errors = [];
 $formError = '';
 $values = ['page' => 'general', 'type' => 'comment', 'text' => ''];
-$editId = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
+$editId = $feedbackOpen && isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
 
 $own = static function (int $id) use ($accountId): ?array {
     $row = tylilo_client_feedback_get($id);
@@ -33,7 +34,7 @@ $own = static function (int $id) use ($accountId): ?array {
     return $row !== null && $row['account_id'] === $accountId ? $row : null;
 };
 
-if (tylilo_client_is_post() || tylilo_feedback_post_too_large()) {
+if ($feedbackOpen && (tylilo_client_is_post() || tylilo_feedback_post_too_large())) {
     if (tylilo_feedback_post_too_large()) {
         $formError = 'Those files were too large for the server to accept. Try fewer or smaller files, up to ' . tylilo_feedback_size_label(tylilo_feedback_max_bytes()) . ' each.';
     } elseif (!tylilo_client_csrf_ok(tylilo_client_post('csrf'))) {
@@ -155,8 +156,11 @@ if (!tylilo_client_is_post() && is_string($_GET['page'] ?? null)) {
         $values['page'] = $p;
     }
 }
+if (!$feedbackOpen) {
+    $html .= '<div class="card client-card" role="status"><h2>Feedback is not turned on</h2><p>Sending site feedback is not turned on for your account right now. If you have something to tell us, please email <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>.</p></div>';
+} else {
 $html .= '<div class="card client-card"><h2>Send feedback</h2>';
-$html .= '<p>Comments, problems, ideas, or questions about the preview site go straight to Tylilo, LLC. Only you and the Tylilo team can see what you send.</p>';
+$html .= '<p>Comments, problems, ideas, or questions about the site go straight to Tylilo, LLC. Only you and the Tylilo team can see what you send.</p>';
 if ($errors !== []) {
     $html .= '<div class="form-status error" role="alert"><p>Please fix the marked fields.</p></div>';
 }
@@ -168,6 +172,7 @@ $html .= '<p class="field-hint" id="attachments-hint">Up to ' . tylilo_feedback_
 $html .= '<input id="attachments" name="attachments[]" type="file" multiple accept="' . tylilo_e(tylilo_feedback_accept_attr()) . '"' . tylilo_client_field_attrs($errors, 'attachments', 'attachments-hint') . '>';
 $html .= tylilo_client_field_error($errors, 'attachments');
 $html .= '<button class="btn send" type="submit">Send feedback</button></form></div>';
+}
 
 $mine = tylilo_client_feedback_for_account($accountId);
 $html .= '<section class="card client-card" aria-labelledby="your-feedback"><h2 id="your-feedback">Your feedback</h2>';
@@ -181,7 +186,9 @@ if ($mine === []) {
         $html .= '<p class="muted">Sent ' . tylilo_e(tylilo_client_when($row['created_at'])) . ($row['updated_at'] > $row['created_at'] ? ' · edited ' . tylilo_e(tylilo_client_when($row['updated_at'])) : '') . ' · ' . ($row['resolved'] === 1 ? 'Marked done by Tylilo' : 'Received') . '</p>';
         $html .= '<p class="client-feedback-text">' . tylilo_client_feedback_text_html($row['text']) . '</p>';
         $html .= tylilo_client_feedback_files_html($row, '/client/feedback-file.php');
-        $html .= '<p><a href="/client/feedback.php?edit=' . $row['id'] . '">Edit or delete<span class="visually-hidden"> this feedback</span></a></p>';
+        if ($feedbackOpen) {
+            $html .= '<p><a href="/client/feedback.php?edit=' . $row['id'] . '">Edit or delete<span class="visually-hidden"> this feedback</span></a></p>';
+        }
         $html .= '</article></li>';
     }
     $html .= '</ul>';
