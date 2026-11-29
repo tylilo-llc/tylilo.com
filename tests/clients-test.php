@@ -278,6 +278,7 @@ $client = [];
 $client = jar($client, $set);
 check($s === 200 && str_contains($body, 'Choose your own username and password') && str_contains($body, 'value="Dana Reyes"'), 'the invite opens account setup with their details');
 check(str_contains($body, 'readonly') && str_contains($body, 'dana@example.com'), 'the invite email is shown read-only');
+check(str_contains($body, '<span class="client-check-text">I have read the <a href="/privacy#client-accounts">privacy policy</a> section on client accounts.</span>'), 'the privacy checkbox label is one sentence in a single span');
 $csrf = csrf_from($body);
 [$s, $body] = http('POST', '/client/setup.php', $client, ['csrf' => 'bad', 'token' => $inviteToken, 'contact_name' => 'Dana Reyes', 'username' => 'dana', 'password' => 'a good long password', 'password_again' => 'a good long password', 'agree' => 'yes']);
 check($s === 200 && str_contains($body, 'expired'), 'setup refuses a bad CSRF token');
@@ -331,6 +332,160 @@ check($s === 200, 'Basic auth users can still open the Arcade');
 check($s === 200, 'Basic auth wins over a client cookie (ryan and client logins keep full access)');
 [$s, $body] = http('GET', '/admin/clients.php', $client + $ryanJar);
 check($s === 403 && !str_contains($body, 'Add client'), 'a client cookie plus an admin session cookie still cannot open the admin without Basic auth');
+
+// ---------- Client feedback (preview only, until launch) ----------
+require_once $root . '/includes/client-feedback.php';
+check(tylilo_client_feedback_page('/inquiry') === '/inquiry' && tylilo_client_feedback_page('') === 'general' && tylilo_client_feedback_page('/client/feedback.php') === '/client/'
+    && tylilo_client_feedback_page('/arcade/') === '' && tylilo_client_feedback_page('/beta/x') === '' && tylilo_client_feedback_page('/admin/') === '' && tylilo_client_feedback_page('//evil.test') === '', 'feedback pages are consulting-side paths only (no Arcade, beta, or admin)');
+$hostBefore = $_SERVER['HTTP_HOST'] ?? null;
+$_SERVER['HTTP_HOST'] = 'tylilo.com';
+$offLive = !tylilo_client_feedback_enabled();
+$_SERVER['HTTP_HOST'] = 'preview.tylilo.com';
+$onPreview = tylilo_client_feedback_enabled();
+if ($hostBefore === null) {
+    unset($_SERVER['HTTP_HOST']);
+} else {
+    $_SERVER['HTTP_HOST'] = $hostBefore;
+}
+check($offLive && $onPreview && TYLILO_CLIENT_FEEDBACK_ON === true, 'client feedback is on for the preview only, behind one flag');
+
+function http_multipart(string $url, array $cookies, array $fields, array $files): array
+{
+    global $base;
+    $boundary = '----tylilo' . bin2hex(random_bytes(8));
+    $body = '';
+    foreach ($fields as $k => $v) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$k}\"\r\n\r\n{$v}\r\n";
+    }
+    foreach ($files as [$name, $filename, $mime, $bytes]) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"; filename=\"{$filename}\"\r\nContent-Type: {$mime}\r\n\r\n{$bytes}\r\n";
+    }
+    $body .= "--{$boundary}--\r\n";
+    $headers = ['Host: preview.tylilo.com', 'Content-Type: multipart/form-data; boundary=' . $boundary, 'Cookie: ' . implode('; ', array_map(static fn ($k, $v): string => $k . '=' . $v, array_keys($cookies), $cookies))];
+    $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'ignore_errors' => true, 'follow_location' => 0]]);
+    $resp = (string) @file_get_contents($base . $url, false, $ctx);
+    $status = 0;
+    $out = [];
+    foreach ($http_response_header ?? [] as $line) {
+        if (preg_match('#^HTTP/\S+ (\d+)#', $line, $m) === 1) {
+            $status = (int) $m[1];
+        } elseif (str_contains($line, ':')) {
+            [$k, $v] = explode(':', $line, 2);
+            $out[strtolower(trim($k))] = trim($v);
+        }
+    }
+
+    return [$status, $resp, $out];
+}
+
+[$s, $body] = http('GET', '/', $client);
+check(str_contains($body, 'href="/client/feedback.php?page=%2F"') && str_contains($body, 'Comment on this page'), 'gated pages offer "Comment on this page" to a signed-in client');
+[$s, $body] = http('GET', '/client/', $client);
+check(str_contains($body, 'Feedback on the site') && str_contains($body, 'href="/client/feedback.php"'), 'the welcome page links to feedback');
+[$s, , $h] = http('GET', '/client/feedback.php?page=%2Finquiry');
+check($s === 303 && str_contains(rawurldecode($h['location'] ?? ''), '/client/?next=/client/feedback.php?page='), 'feedback needs a client sign-in');
+[$s, $body] = http('GET', '/client/feedback.php?page=%2Finquiry', $client);
+check($s === 200 && str_contains($body, '<option value="/inquiry" selected>') && str_contains($body, 'enctype="multipart/form-data"') && str_contains($body, 'You have not sent any feedback yet'), 'the feedback form opens on the page it came from');
+check(str_contains($body, '<label for="text">') && str_contains($body, '<label for="attachments">') && str_contains($body, 'aria-describedby="text-hint"'), 'feedback fields have labels and hints');
+$fcsrf = csrf_from($body, 'action="/client/feedback.php"');
+[$s, $body] = http('POST', '/client/feedback.php', $client, ['csrf' => 'bad', 'action' => 'send', 'page' => '/inquiry', 'type' => 'comment', 'text' => 'Hi']);
+check(str_contains($body, 'expired') && !str_contains($body, 'Thank you'), 'feedback refuses a bad CSRF token');
+[$s, $body] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'send', 'page' => '/inquiry', 'type' => 'comment', 'text' => '   ']);
+check(str_contains($body, 'Write your feedback.') && str_contains($body, 'aria-invalid="true"') && str_contains($body, 'id="text-error"'), 'empty feedback is explained next to the field');
+[$s, $body] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'send', 'page' => '/arcade/', 'type' => 'comment', 'text' => 'About a game']);
+check(str_contains($body, 'Choose the page your feedback is about.'), 'feedback cannot be about the Arcade');
+$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+[$s, , $h] = http_multipart('/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'send', 'page' => '/inquiry', 'type' => 'problem', 'text' => "The budget field <script>alert(1)</script> is confusing.\nSecond line."], [['attachments[]', 'shot.png', 'image/png', $png]]);
+check($s === 303 && str_contains($h['location'] ?? '', 'sent='), 'a client sends feedback with a picture attached');
+preg_match('/sent=(\d+)/', $h['location'] ?? '', $m);
+$fb1 = (int) ($m[1] ?? 0);
+[$s, , $h] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'send', 'page' => 'general', 'type' => 'idea', 'text' => 'Add a services page.']);
+preg_match('/sent=(\d+)/', $h['location'] ?? '', $m);
+$fb2 = (int) ($m[1] ?? 0);
+[$s, $body] = http('GET', '/client/feedback.php?sent=' . $fb1, $client);
+check(str_contains($body, 'Thank you') && str_contains($body, '&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($body, '<script>alert(1)') && str_contains($body, 'confusing.<br>'), 'the client sees their feedback, escaped, with line breaks');
+check(str_contains($body, 'Something is wrong · Start an inquiry') && str_contains($body, 'shot.png'), 'their list shows the type, page, and attachment');
+$stored = tylilo_client_feedback_get($fb1);
+check($stored !== null && $stored['company'] === 'Reyes Landscaping' && $stored['contact_name'] === 'Dana Reyes' && $stored['username'] === 'DanaR' && $stored['client_id'] === $dana && count($stored['attachments']) === 1, 'feedback is stored with the client, contact, and username');
+$file = $stored['attachments'][0]['stored'] ?? '';
+[$s, $fbody, $fh] = http('GET', '/client/feedback-file.php?id=' . $fb1 . '&file=' . rawurlencode($file), $client);
+check($s === 200 && $fbody === $png && str_contains($fh['content-type'] ?? '', 'image/png') && ($fh['x-content-type-options'] ?? '') === 'nosniff', 'the client can open their own attachment');
+[$s] = http('GET', '/client/feedback-file.php?id=' . $fb1 . '&file=' . rawurlencode($file));
+check($s === 404, 'attachments need the client session');
+
+// Another client's feedback stays private.
+$anaAccount = null;
+foreach (tylilo_clients_read()['accounts'] as $acct) {
+    if (($acct['username_key'] ?? '') === 'ana.acme') {
+        $anaAccount = $acct;
+    }
+}
+$anaPair = tylilo_client_get((int) $anaAccount['client_id']);
+$anaCurrent = ['account' => $anaAccount, 'client' => $anaPair['client'] ?? ['id' => (int) $anaAccount['client_id'], 'name' => 'Acme Co', 'company' => '']];
+[$anaFb, $anaErr] = tylilo_client_feedback_create($anaCurrent, ['page' => '/', 'type' => 'comment', 'text' => 'Acme private note about the home page'], []);
+check($anaFb > 0 && $anaErr === '', 'a second client can send feedback too');
+[$s, $body] = http('GET', '/client/feedback.php', $client);
+check(!str_contains($body, 'Acme private note'), 'a client never sees another client’s feedback');
+[$s, $body] = http('GET', '/client/feedback.php?edit=' . $anaFb, $client);
+check(!str_contains($body, 'Acme private note') && !str_contains($body, 'Edit your feedback'), 'a client cannot open another client’s feedback to edit');
+[$s, $body] = http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'delete', 'id' => (string) $anaFb]);
+check(str_contains($body, 'not found') && tylilo_client_feedback_get($anaFb) !== null, 'a client cannot delete another client’s feedback');
+http('POST', '/client/feedback.php', $client, ['csrf' => $fcsrf, 'action' => 'save', 'id' => (string) $anaFb, 'page' => '/', 'type' => 'comment', 'text' => 'hijack']);
+check(tylilo_client_feedback_get($anaFb)['text'] === 'Acme private note about the home page', 'a client cannot edit another client’s feedback');
+[$s] = http('GET', '/client/feedback-file.php?id=' . $anaFb . '&file=' . rawurlencode($file), $client);
+check($s === 404, 'a client cannot open another client’s attachments');
+
+// Admin: unread badge, list, open marks read, mark all read.
+[$s, $body] = http('GET', '/admin/', $samJar, [], $basic);
+check(str_contains($body, 'href="/admin/client-feedback.php" aria-label="Client feedback, 3 unread"') && preg_match('#data-group="consulting".*?client-feedback\.php#s', $body) === 1, 'the Consulting menu shows Client feedback with an accessible unread count');
+check(str_contains($body, '<span class="admin-unread-badge" aria-hidden="true">3</span>') && str_contains($body, '3 unread client feedback items'), 'the badge and the admin home show the unread count');
+check(str_contains($body, 'aria-label="Menu, 3 unread client feedback"'), 'the mobile Menu button counts unread client feedback');
+[$s, $body] = http('GET', '/admin/', $leeJar, [], $basic);
+check(!str_contains($body, 'client-feedback.php'), 'without the Clients permission there is no Client feedback link');
+[$s] = http('GET', '/admin/client-feedback.php', $leeJar, [], $basic);
+check($s === 403, 'without the Clients permission the Client feedback page is refused');
+[$s] = http('GET', '/admin/client-feedback.php', $client);
+check(in_array($s, [401, 403], true), 'a client session cannot open the admin feedback page');
+[$s, $body] = http('GET', '/admin/client-feedback.php', $ryanJar, [], $basic);
+check($s === 200 && str_contains($body, 'From a client') && str_contains($body, 'Reyes Landscaping · Dana Reyes (DanaR)') && str_contains($body, '3 unread') && str_contains($body, 'Mark all read'), 'admin lists client feedback, labeled with the client, contact, and username');
+check(str_contains($body, '&lt;script&gt;') && !str_contains($body, '<script>alert(1)'), 'admin escapes client feedback');
+[$s, $body] = http('GET', '/admin/client-feedback.php?id=' . $fb1, $ryanJar, [], $basic);
+check($s === 200 && str_contains($body, 'href="/admin/clients.php?id=' . $dana . '"') && str_contains($body, '/admin/client-feedback-file.php?id=' . $fb1), 'opening an item shows the client link and attachments');
+[$s, $body] = http('GET', '/admin/client-feedback.php', $ryanJar, [], $basic);
+check(str_contains($body, 'aria-label="Client feedback, 2 unread"'), 'opening an item marks it read');
+[$s, $body] = http('GET', '/admin/', $samJar, [], $basic);
+check(str_contains($body, 'aria-label="Client feedback, 3 unread"'), 'read state is per admin');
+[$s, $fbody] = http('GET', '/admin/client-feedback-file.php?id=' . $fb1 . '&file=' . rawurlencode($file), $ryanJar, [], $basic);
+check($s === 200 && $fbody === $png, 'admin can open client attachments');
+[$s, $body] = http('GET', '/admin/client-feedback.php', $ryanJar, [], $basic);
+[$s, , $h] = http('POST', '/admin/client-feedback.php', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'read_all'], $basic);
+[$s, $body] = http('GET', $h['location'] ?? '/admin/client-feedback.php', $ryanJar, [], $basic);
+check(str_contains($body, 'All client feedback is marked read') && !str_contains($body, 'aria-label="Client feedback,') && !str_contains($body, 'Mark all read'), 'Mark all read clears the count');
+[$s, $body] = http('GET', '/admin/client-feedback.php?id=' . $fb2, $ryanJar, [], $basic);
+http('POST', '/admin/client-feedback.php', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'done', 'id' => (string) $fb2], $basic);
+[$s, $body] = http('GET', '/client/feedback.php', $client);
+check(str_contains($body, 'Marked done by Tylilo'), 'the client sees when their feedback is marked done');
+[$s, $body] = http('GET', '/admin/feedback.php', $ryanJar, [], $basic);
+check(str_contains($body, 'href="/admin/client-feedback.php"'), 'the game feedback inbox points to client feedback');
+
+// The client edits and deletes their own feedback.
+[$s, $body] = http('GET', '/client/feedback.php?edit=' . $fb2, $client);
+check(str_contains($body, 'Edit your feedback') && str_contains($body, 'Add a services page.'), 'a client can open their own feedback to edit');
+[$s, , $h] = http('POST', '/client/feedback.php?edit=' . $fb2, $client, ['csrf' => csrf_from($body), 'action' => 'save', 'id' => (string) $fb2, 'page' => '/', 'type' => 'idea', 'text' => 'Add a services page, please.']);
+check($s === 303 && tylilo_client_feedback_get($fb2)['text'] === 'Add a services page, please.', 'a client can edit their own feedback');
+[$s, $body] = http('GET', '/admin/', $ryanJar, [], $basic);
+check(str_contains($body, 'aria-label="Client feedback, 1 unread"'), 'an edited item is unread again');
+$filePath = tylilo_feedback_file_path($file);
+[$s, $body] = http('GET', '/client/feedback.php?edit=' . $fb1, $client);
+[$s, , $h] = http('POST', '/client/feedback.php', $client, ['csrf' => csrf_from($body, 'client-feedback-delete'), 'action' => 'delete', 'id' => (string) $fb1]);
+check($s === 303 && tylilo_client_feedback_get($fb1) === null && $filePath !== null && !is_file($filePath), 'a client can delete their own feedback, and its files go too');
+
+// Rate limit.
+$limited = '';
+for ($i = 0; $i < TYLILO_CLIENT_FEEDBACK_PER_HOUR + 1; $i++) {
+    [, $limited] = tylilo_client_feedback_create($anaCurrent, ['page' => 'general', 'type' => 'comment', 'text' => 'n' . $i], []);
+}
+check(str_contains($limited, 'last hour'), 'feedback is rate-limited per account');
 
 // Sign out, sign in with username and email; the session ID changes.
 [$s, $body] = http('GET', '/client/', $client);

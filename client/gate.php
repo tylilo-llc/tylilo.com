@@ -13,6 +13,7 @@ define('TYLILO_SEND_HEADERS', false);
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_once dirname(__DIR__) . '/includes/clients.php';
 require_once dirname(__DIR__) . '/includes/client-gate.php';
+require_once dirname(__DIR__) . '/includes/client-feedback.php';
 
 $tyliloGateMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $tyliloGateQuery = is_string($_SERVER['QUERY_STRING'] ?? null) ? (string) $_SERVER['QUERY_STRING'] : '';

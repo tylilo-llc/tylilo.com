@@ -71,7 +71,7 @@ $html .= '<label for="username">Username</label><input id="username" name="usern
 $html .= '<label for="password">Password</label><input id="password" name="password" type="password" required minlength="12" maxlength="200" autocomplete="new-password"' . tylilo_client_field_attrs($errors, 'password', 'password-hint') . '><p class="field-hint" id="password-hint">At least 12 characters. A short phrase works well.</p>' . tylilo_client_field_error($errors, 'password');
 $html .= '<label for="password_again">Password again</label><input id="password_again" name="password_again" type="password" required minlength="12" maxlength="200" autocomplete="new-password"' . tylilo_client_field_attrs($errors, 'password') . '>';
 $html .= '</fieldset>';
-$html .= '<p class="client-agree"><label for="agree"><input id="agree" name="agree" type="checkbox" value="yes" required' . (tylilo_client_post('agree') === 'yes' ? ' checked' : '') . tylilo_client_field_attrs($errors, 'agree') . '> I have read the <a href="/privacy#client-accounts">privacy policy</a> section on client accounts.</label></p>' . tylilo_client_field_error($errors, 'agree');
+$html .= '<p class="client-agree"><label for="agree"><input id="agree" name="agree" type="checkbox" value="yes" required' . (tylilo_client_post('agree') === 'yes' ? ' checked' : '') . tylilo_client_field_attrs($errors, 'agree') . '><span class="client-check-text">I have read the <a href="/privacy#client-accounts">privacy policy</a> section on client accounts.</span></label></p>' . tylilo_client_field_error($errors, 'agree');
 $html .= '<button class="btn send" type="submit">Create my account</button>';
 $html .= '</form></div>';
 tylilo_client_layout('Set up your account', $html);

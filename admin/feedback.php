@@ -118,6 +118,10 @@ if (tylilo_feedback_post_too_large()) {
 
 $data = tylilo_admin_with(static fn (array $stored): array => $stored);
 $html = '';
+if (tylilo_admin_can($me, 'clients') && tylilo_admin_client_feedback_shown()) {
+    $clientUnread = tylilo_admin_client_feedback_unread($me);
+    $html .= '<div class="card"><h2>Client feedback</h2><p>Comments from client accounts about the site are kept with Clients, under Consulting. ' . ($clientUnread === 0 ? 'None unread.' : ($clientUnread === 1 ? '1 unread.' : $clientUnread . ' unread.')) . '</p><p><a href="/admin/client-feedback.php"' . ($clientUnread > 0 ? ' aria-label="' . tylilo_e('Open client feedback, ' . $clientUnread . ' unread') . '"' : '') . '>Open client feedback' . tylilo_admin_unread_badge($clientUnread, 'Client feedback') . '</a></p></div>';
+}
 if (!$owner) {
     $html .= '<div class="card"><h2>Game feedback</h2>';
     if ($error !== '') {

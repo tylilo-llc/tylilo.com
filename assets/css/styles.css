@@ -3562,3 +3562,43 @@ html.signal.client textarea { border-radius: 4px; }
 .client-filter a[aria-current="page"] { background: var(--btn2-bg); color: var(--btn2-text); border-color: var(--btn2-bg); }
 .client-filter a:focus-visible,
 .client-copy button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+
+/* Client feedback (preview only, until launch) */
+.client-view-note { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+.client-view-note .client-feedback-link { font-weight: 700; }
+.client-feedback-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 16px; }
+.client-feedback-list > li { padding-top: 16px; border-top: 1px solid var(--line, #5C6B80); }
+.client-feedback-list > li:first-child { padding-top: 0; border-top: 0; }
+.client-feedback-list h3 { margin: 0 0 4px; font-size: 1.0625rem; }
+.client-feedback-list p { margin: 4px 0; }
+.client-feedback-list a,
+.client-feedback-files a { display: inline-flex; align-items: center; min-height: 24px; font-weight: 700; text-decoration: underline; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+.client-feedback-text { overflow-wrap: anywhere; }
+.client-feedback-files { margin: 8px 0 0; padding-left: 1.2rem; }
+.client-feedback-delete { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line, #5C6B80); }
+.client-feedback-inbox { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.client-feedback-row { margin: 0; }
+.client-feedback-row h2 { margin: 4px 0; font-size: 1.0625rem; }
+.client-feedback-row h2 a { display: inline-flex; align-items: center; min-height: 24px; text-decoration: underline; text-underline-offset: 0.16em; overflow-wrap: anywhere; }
+.client-feedback-row p { margin: 4px 0; overflow-wrap: anywhere; }
+.client-feedback-row.is-unread { border-left: 4px solid var(--navy, #0A3161); }
+.client-feedback-meta { font-size: 0.875rem; color: var(--muted); }
+.client-new { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #0A3161; color: #FFFFFF; font-weight: 800; font-size: 0.8125rem; }
+.client-feedback-summary { font-size: 1.0625rem; }
+.client-feedback-from { margin: 0 0 8px; }
+html.signal[data-theme="dark"] .client-new { background: #E8EEF6; color: #050B14; }
+html.signal[data-theme="dark"] .client-feedback-row.is-unread { border-left-color: #E8EEF6; }
+@media (prefers-color-scheme: dark) {
+  html.signal[data-theme="auto"] .client-new { background: #E8EEF6; color: #050B14; }
+  html.signal[data-theme="auto"] .client-feedback-row.is-unread { border-left-color: #E8EEF6; }
+}
+
+/* Checkbox labels in the client area: one sentence that wraps beside the box, box on the first line. */
+.client-agree label:has(input[type="checkbox"]) { align-items: flex-start; font-weight: 600; line-height: 1.5; }
+.client-agree label input[type="checkbox"] { margin: 0.125rem 0 0; flex: 0 0 auto; }
+.client-check-text { flex: 1 1 auto; min-width: 0; }
+.client-check-text a { display: inline; }
+.client-feedback-inbox > li.card.client-feedback-row { margin-top: 0; margin-bottom: 0; }
+.client-feedback-readall { margin-top: 12px; }
+.client-feedback-readall .btn { width: auto; min-width: 0; padding-left: 1.25rem; padding-right: 1.25rem; }
