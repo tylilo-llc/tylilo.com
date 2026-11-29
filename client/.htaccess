@@ -1,0 +1,5 @@
+# Client sign-in pages are reachable without the preview Basic auth.
+# (LiteSpeed honors Satisfy Any here; Require env/expr are not supported.)
+Order allow,deny
+Allow from all
+Satisfy Any
