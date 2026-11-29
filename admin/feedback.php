@@ -63,6 +63,8 @@ if (tylilo_feedback_post_too_large()) {
                         return $data;
                     });
                     tylilo_admin_log((int) $me['id'], (string) $me['username'], 'feedback', $game . ' ' . $type);
+                    require_once dirname(__DIR__) . '/includes/notify.php';
+                    tylilo_notify_game_feedback((int) $me['id'], (string) $me['username'], $game, $type);
                     header('Location: /admin/feedback.php', true, 303);
                     exit;
                 }

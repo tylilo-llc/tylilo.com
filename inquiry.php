@@ -79,6 +79,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $done(['success' => false, 'errors' => ['form' => 'Something went wrong on our side, and your answers were not saved. Please try again in a few minutes.'], 'old' => $clean]);
     }
 
+    require_once __DIR__ . '/includes/notify.php';
+    tylilo_notify_inquiry((int) $saved['id'], (string) ($clean['business'] ?? ''), (string) ($fit['fit'] ?? ''));
+
     try {
         require_once __DIR__ . '/includes/contacts.php';
         tylilo_contacts_purge_expired();

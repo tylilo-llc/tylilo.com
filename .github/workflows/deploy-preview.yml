@@ -486,6 +486,68 @@ jobs:
           fi
           echo "The token was not printed."
 
+      - name: Upload the ntfy alert settings to preview data only
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          # Phone alerts (includes/notify.php). No NTFY_TOPIC writes an empty
+          # file, which turns alerts off. Values are never printed.
+          if [ -n "${NTFY_TOPIC}" ] && ! printf '%s' "${NTFY_TOPIC}" | grep -Eq '^[A-Za-z0-9_-]{1,64}$'; then
+            echo "NTFY_TOPIC must be 1 to 64 letters, numbers, hyphens, or underscores. Alerts stay off."
+            NTFY_TOPIC=""
+          fi
+          if [ -n "${NTFY_TOPIC}" ]; then
+            echo "ntfy: on"
+            if [ -n "${NTFY_TOPIC}" ] && [ "${#NTFY_TOPIC}" -lt 20 ]; then
+              echo "The ntfy topic is short. Topics on ntfy.sh are public by name, so use a long, random one."
+            fi
+          else
+            echo "ntfy: off"
+          fi
+          umask 077
+          work=$(mktemp -d)
+          php -r '$t = (string) getenv("NTFY_TOPIC"); $v = $t === "" ? "" : json_encode(["topic" => $t, "token" => (string) getenv("NTFY_TOKEN"), "server" => (string) getenv("NTFY_SERVER")]); file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export($v, true).";\n");' "$work/ntfy.php"
+          upload() {
+            local dest="$1"
+            case "$dest" in
+              *tylilo-data/*)
+                echo "Refusing to write a preview secret into a production data path."
+                return 1
+                ;;
+            esac
+            curl -k --silent --show-error --ftp-ssl --ssl-reqd --ftp-pasv --ftp-create-dirs \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+              -T "$work/ntfy.php" \
+              "ftp://${FTP_SERVER}/${dest}"
+          }
+          dests=(
+            "tylilo-preview-data/ntfy.php"
+            "public_html/tylilo-preview-data/ntfy.php"
+            "public_html/preview.tylilo.com/data/ntfy.php"
+          )
+          stored=0
+          for dest in "${dests[@]}"; do
+            if upload "$dest"; then
+              echo "Stored the ntfy settings at ${dest}."
+              stored=$((stored + 1))
+            else
+              echo "Could not store the ntfy settings at ${dest}."
+            fi
+          done
+          rm -rf "$work"
+          if [ "$stored" -eq 0 ]; then
+            echo "The ntfy settings were not stored. Alerts may be off; the site still works."
+          fi
+          echo "No ntfy values were printed."
+
       - name: Upload the consulting mail password and a self-test token to preview data only
         if: steps.ftp.outputs.ready == 'true'
         env:

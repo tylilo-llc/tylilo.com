@@ -233,6 +233,70 @@ jobs:
           fi
           echo "The token was not printed."
 
+      - name: Upload the ntfy alert settings
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ steps.ftp.outputs.dir }}
+        run: |
+          set -euo pipefail
+          set +x
+          # Phone alerts (includes/notify.php). No NTFY_TOPIC writes an empty
+          # file, which turns alerts off. Values are never printed.
+          if [ -n "${NTFY_TOPIC}" ] && ! printf '%s' "${NTFY_TOPIC}" | grep -Eq '^[A-Za-z0-9_-]{1,64}$'; then
+            echo "NTFY_TOPIC must be 1 to 64 letters, numbers, hyphens, or underscores. Alerts stay off."
+            NTFY_TOPIC=""
+          fi
+          if [ -n "${NTFY_TOPIC}" ]; then
+            echo "ntfy: on"
+            if [ -n "${NTFY_TOPIC}" ] && [ "${#NTFY_TOPIC}" -lt 20 ]; then
+              echo "The ntfy topic is short. Topics on ntfy.sh are public by name, so use a long, random one."
+            fi
+          else
+            echo "ntfy: off"
+          fi
+          umask 077
+          work=$(mktemp -d)
+          php -r '$t = (string) getenv("NTFY_TOPIC"); $v = $t === "" ? "" : json_encode(["topic" => $t, "token" => (string) getenv("NTFY_TOKEN"), "server" => (string) getenv("NTFY_SERVER")]); file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export($v, true).";\n");' "$work/ntfy.php"
+          upload() {
+            local dest="$1"
+            curl --silent --show-error --ftp-ssl --ssl-reqd --ftp-pasv --ftp-create-dirs \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+              -T "$work/ntfy.php" \
+              "ftp://${FTP_SERVER}/${dest}"
+          }
+          web="${FTP_SERVER_DIR%/}"
+          parent=$(dirname "$web")
+          if [ "$parent" = "." ] || [ "$parent" = "/" ]; then
+            sibling="tylilo-data/ntfy.php"
+          else
+            sibling="${parent}/tylilo-data/ntfy.php"
+          fi
+          dests=(
+            "$sibling"
+            "${FTP_SERVER_DIR}tylilo-data/ntfy.php"
+            "${FTP_SERVER_DIR}data/ntfy.php"
+          )
+          stored=0
+          for dest in "${dests[@]}"; do
+            if upload "$dest"; then
+              echo "Stored the ntfy settings at ${dest}."
+              stored=$((stored + 1))
+            else
+              echo "Could not store the ntfy settings at ${dest}."
+            fi
+          done
+          rm -rf "$work"
+          if [ "$stored" -eq 0 ]; then
+            echo "The ntfy settings were not stored. Alerts may be off; the site still works."
+          fi
+          echo "No ntfy values were printed."
+
       - name: Upload beta games to private storage
         if: steps.ftp.outputs.ready == 'true'
         env:
