@@ -26,12 +26,37 @@ if (preg_match('#^/(?:data|tests|includes|scripts|beta)(?:/|$)#', $uri) || $uri 
     exit;
 }
 require_once __DIR__ . '/config.php';
+$querySuffix = static function (): string {
+    $query = $_SERVER['QUERY_STRING'] ?? '';
+    return $query !== '' ? '?' . $query : '';
+};
+
+if ($uri === '/index.html' || $uri === '/index.php') {
+    header('Location: /' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/arcade/index.html' || $uri === '/arcade/index.php') {
+    header('Location: /arcade/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/apple-touch-icon(-precomposed)?\.png$#', $uri) === 1) {
+    header('Location: /assets/img/apple-touch-icon.png', true, 301);
+    exit;
+}
+if ($uri === '/contact' || $uri === '/contact/') {
+    header('Location: /#contact', true, 301);
+    exit;
+}
 if ($uri === '/otradio/index.php' && TYLILO_OTRADIO_ENABLED) {
     header('Location: /otradio/', true, 301);
     exit;
 }
-if ($uri === '/arcade/index.php') {
-    header('Location: /arcade/', true, 301);
+if (preg_match('#^/arcade/([a-z0-9-]+)/index\.html$#', $uri, $gameIndex) === 1) {
+    header('Location: /arcade/' . $gameIndex[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/([a-z0-9-]+)$#', $uri, $gameSlash) === 1) {
+    header('Location: /arcade/' . $gameSlash[1] . '/' . $querySuffix(), true, 301);
     exit;
 }
 if (preg_match('#^/admin/beta/g/([a-z0-9-]+)(?:/(.*))?$#', $uri, $betaRoute) === 1) {
@@ -40,7 +65,7 @@ if (preg_match('#^/admin/beta/g/([a-z0-9-]+)(?:/(.*))?$#', $uri, $betaRoute) ===
     require __DIR__ . '/admin/beta/g.php';
     exit;
 }
-if (preg_match('#^/arcade/([a-z0-9-]+)(?:/(index\\.html)?)?$#', $uri, $earlyRoute) === 1
+if (preg_match('#^/arcade/([a-z0-9-]+)/$#', $uri, $earlyRoute) === 1
     && !in_array($earlyRoute[1], ['solitaire', 'red-rain', 'pop-spiral', 'jungle-rescue'], true)) {
     $_GET['game'] = $earlyRoute[1];
     require __DIR__ . '/arcade/early.php';
@@ -79,27 +104,34 @@ if ($uri !== '/' && is_dir($path)) {
     }
 }
 
-if ($uri === '/' || $uri === '/index.php') {
+if ($uri === '/') {
     require __DIR__ . '/index.php';
     exit;
 }
 
-if ($uri === '/accessibility' || $uri === '/accessibility/') {
+foreach (['/accessibility', '/inquiry', '/terms', '/privacy'] as $prettyPage) {
+    if ($uri === $prettyPage . '/') {
+        header('Location: ' . $prettyPage . $querySuffix(), true, 301);
+        exit;
+    }
+}
+
+if ($uri === '/accessibility') {
     require __DIR__ . '/accessibility.php';
     exit;
 }
 
-if ($uri === '/inquiry' || $uri === '/inquiry/') {
+if ($uri === '/inquiry') {
     require __DIR__ . '/inquiry.php';
     exit;
 }
 
-if ($uri === '/terms' || $uri === '/terms/') {
+if ($uri === '/terms') {
     require __DIR__ . '/terms.php';
     exit;
 }
 
-if ($uri === '/privacy' || $uri === '/privacy/') {
+if ($uri === '/privacy') {
     require __DIR__ . '/privacy.php';
     exit;
 }
