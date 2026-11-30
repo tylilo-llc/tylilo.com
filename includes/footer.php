@@ -18,7 +18,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <p class="footer-label">Help</p>
         <a href="/privacy#client-accounts">Privacy</a>
         <a href="/accessibility">Accessibility</a>
-        <a class="footer-contact" href="/#contact" data-messages-open>Contact <?= tylilo_e(TYLILO_LEGAL_NAME) ?></a>
+        <a href="mailto:contact@tylilo.com">Contact</a>
       </nav>
     </div>
     <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
@@ -35,7 +35,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <a href="/inquiry"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/inquiry'): ?> aria-current="page"<?php endif; ?>>Start an inquiry</a>
         <a href="/#software">Software</a>
         <a href="/#about">About</a>
-        <a href="/#contact">Contact</a>
+        <a href="mailto:contact@tylilo.com">Contact</a>
 <?php if (!defined('TYLILO_CLIENT_VIEW')): ?>
         <a href="/arcade/"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/arcade/'): ?> aria-current="page"<?php endif; ?>>UDLR Arcade</a>
 <?php endif; ?>

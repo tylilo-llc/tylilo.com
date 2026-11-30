@@ -11,7 +11,7 @@ $nonce = tylilo_e($cspNonce);
 ?>
     <div class="top">
 <?php if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client_page()): ?>
-      <a class="wordmark" href="/client/" aria-label="Tylilo client account"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
+      <a class="wordmark" href="/" aria-label="Tylilo, home"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
 <?php elseif (!tylilo_request_is_admin()): ?>
       <a class="wordmark" href="/" aria-label="Tylilo, home"><img class="brand-mark" src="/resources/Tylilo-Logo/Tylilo-Logo-Small.png" alt="" width="96" height="36"></a>
       <nav class="site-nav" aria-label="Primary">
