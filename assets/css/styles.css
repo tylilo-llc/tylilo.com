@@ -135,7 +135,7 @@ body {
 
 body {
   font-family: Nunito, "Trebuchet MS", "Segoe UI", sans-serif;
-  font-size: 17px;
+  font-size: 1rem;
   line-height: 1.6;
   font-weight: 500;
   min-height: 100vh;
@@ -338,7 +338,7 @@ a { color: inherit; }
 }
 
 .tagline {
-  font-size: clamp(1.8rem, 4vw, 2.55rem);
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -417,7 +417,7 @@ button.btn {
 
 .kicker {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -430,7 +430,7 @@ button.btn {
 
 h1,
 h2 {
-  font-size: 1.55rem;
+  font-size: 1.375rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -557,7 +557,7 @@ h2 {
 }
 
 .beta-stage legend {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -683,7 +683,7 @@ h2 {
 
 .score-board {
   margin: 0.7rem 0 0.2rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -703,7 +703,7 @@ h2 {
 
 .score-group .score-board {
   margin-top: 0.45rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .score-group .score-group-title + .score-board { margin-top: 0.15rem; }
@@ -752,7 +752,7 @@ h2 {
   gap: 0.4rem;
   align-items: baseline;
   min-width: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .score-value {
@@ -871,7 +871,7 @@ h2 {
   padding: 0.1rem 0.55rem;
   border: 2px solid currentColor;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1.2;
@@ -1034,7 +1034,7 @@ html.js .admin-menu-panel.is-open {
 
 .admin-menu-label {
   margin: 0.35rem 0.75rem 0.1rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.3;
@@ -1134,7 +1134,7 @@ form { display: grid; gap: 0.85rem; }
 
 label {
   display: block;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 800;
   margin-bottom: 0.3rem;
 }
@@ -1193,7 +1193,7 @@ textarea[aria-invalid="true"] {
 
 .field-error {
   color: var(--danger);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   margin-top: 0.35rem;
 }
@@ -1312,7 +1312,7 @@ details summary {
   background: var(--card-bg);
   color: var(--ink);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
@@ -1436,7 +1436,7 @@ dialog.card {
 .idea-dialog label {
   display: block;
   min-height: 0;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -1802,7 +1802,7 @@ input[type="file"] {
 
 .perm-group legend {
   padding: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2058,9 +2058,9 @@ html.signal .signal-hero {
 html.signal .eyebrow {
   margin: 0 0 16px;
   color: var(--kicker);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -2069,7 +2069,7 @@ html.signal .signal-hero .eyebrow { color: var(--hero-muted); }
 html.signal .signal-hero h1 {
   max-width: 14em;
   margin: 0 0 24px;
-  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -2079,7 +2079,7 @@ html.signal .lede,
 html.signal .lede-quiet {
   max-width: 40rem;
   margin: 0 0 32px;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   line-height: 1.6;
 }
 
@@ -2135,7 +2135,7 @@ html.signal .band { padding: 64px 0; }
 
 html.signal .band-soft { background: var(--card-bg); }
 
-html.signal .band h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 600; }
+html.signal .band h2 { font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem); font-weight: 600; }
 
 html.signal .card,
 html.signal .about-card {
@@ -2190,20 +2190,23 @@ html.signal .site-footer {
   background: var(--footer);
   color: var(--footer-muted);
   text-align: left;
-  padding: 48px 16px 24px;
+  padding: 40px 16px 20px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 html.signal .footer-pro {
   display: grid;
-  gap: 32px;
+  gap: 24px;
   max-width: 1120px;
-  margin: 0 auto 32px;
+  margin: 0 auto 24px;
 }
 
 html.signal .footer-name {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   color: var(--hero-text);
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -2211,9 +2214,9 @@ html.signal .footer-brand p:last-child { max-width: 18rem; }
 
 html.signal .footer-label {
   margin: 0 0 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -2229,14 +2232,20 @@ html.signal .footer-pro nav {
 
 html.signal .footer-pro .footer-label { margin-bottom: 4px; }
 
+/* Footer links: regular weight, 14px, underlined, 32px tall targets (above the 24px minimum). */
 html.signal .footer-pro a,
 html.signal .legal-sign {
   justify-content: flex-start;
-  min-height: 44px;
+  min-height: 32px;
   padding: 0;
   color: var(--hero-text);
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
+html.signal .footer-pro a:hover,
+html.signal .legal-sign:hover { text-decoration-thickness: 2px; }
 
 html.signal .legal {
   display: flex;
@@ -2444,7 +2453,7 @@ html.signal .inq-layout { display: grid; gap: 32px; }
 
 html.signal .inq-intro h1 {
   margin: 0 0 16px;
-  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -2816,16 +2825,15 @@ html.signal.admin .footer-admin {
 html.signal.admin .footer-admin nav a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 32px;
   color: var(--hero-text);
-  font-weight: 600;
-  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-html.signal.admin .footer-admin nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.16em;
-}
+html.signal.admin .footer-admin nav a:hover { text-decoration-thickness: 2px; }
 
 /* Admin: one quiet line instead of the public footer. */
 .site-footer.admin-footer,
@@ -2862,7 +2870,7 @@ html.signal .inq-retain a { color: var(--focus); font-weight: 600; text-decorati
 .contact-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
 .contact-table th,
 .contact-table td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line, #5C6B80); }
-.contact-table thead th { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.contact-table thead th { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .contact-table tbody th { font-weight: 600; }
 .contact-table tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
 .contact-email { display: block; margin-top: -8px; color: var(--muted); font-size: 0.875rem; font-weight: 400; word-break: break-all; }
@@ -2892,7 +2900,7 @@ html.signal .inq-retain a { color: var(--focus); font-weight: 600; text-decorati
   border-radius: 999px;
   background: #071525;
   color: #F7F9FC;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1;
@@ -2938,7 +2946,7 @@ html.signal[data-theme="dark"] .admin-unread-badge {
   border-radius: 4px;
   background: #071525;
   color: #F7F9FC;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.2;
@@ -3246,7 +3254,7 @@ html.signal.admin a.roadmap-add {
 }
 .roadmap-counts a:hover { background: var(--chip-bg); }
 .roadmap-count-num { font-size: 1.375rem; font-weight: 700; line-height: 1.1; }
-.roadmap-count-label { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.roadmap-count-label { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .roadmap-import { margin-top: 16px; }
 .roadmap-import p { margin: 0; }
 .roadmap-filter-form {
@@ -3307,7 +3315,7 @@ html.signal.admin a.roadmap-add {
 .roadmap-notes ul { margin: 0; }
 .roadmap-notes ul { padding-left: 1.25rem; }
 .roadmap-notes a { color: var(--focus); font-weight: 600; text-decoration: underline; text-underline-offset: 0.16em; }
-.roadmap-stamp { margin: 12px 0 0; font-size: 0.8125rem; }
+.roadmap-stamp { margin: 12px 0 0; font-size: 0.875rem; }
 .roadmap-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3432,7 +3440,7 @@ html.signal.admin .roadmap-delete form button.roadmap-danger {
   background: var(--ok-bg);
   color: var(--ok);
   border: 1px solid var(--ok);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -3443,10 +3451,10 @@ html.signal.admin .roadmap-delete form button.roadmap-danger {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
-.roadmap-row-meta .roadmap-pill { font-size: 0.75rem; padding: 0 8px; }
+.roadmap-row-meta .roadmap-pill { font-size: 0.8125rem; padding: 0 8px; }
 .roadmap-priority { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
 .roadmap-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
 .roadmap-priority-high { color: var(--ink); }
@@ -3528,7 +3536,7 @@ html.signal.admin .roadmap-row-actions button.roadmap-ready-save {
 /* Clients: the client account pages under /client/ (Signal style). */
 html.signal.client .hero { padding-bottom: 16px; }
 html.signal.client .client-wrap { max-width: 560px; padding-top: 40px; padding-bottom: 64px; }
-html.signal.client .client-wrap .tagline { font-size: clamp(1.6rem, 5vw, 2.1rem); color: var(--ink); margin: 0 0 8px; }
+html.signal.client .client-wrap .tagline { font-size: clamp(1.5rem, 1.25rem + 1.2vw, 1.875rem); color: var(--ink); margin: 0 0 8px; }
 html.signal.client .client-kicker { margin-bottom: 8px; }
 html.signal.client .client-card { margin-top: 24px; }
 html.signal.client .client-wrap > .form-status { margin-top: 24px; border-radius: 4px; }
@@ -3663,7 +3671,7 @@ html.signal[data-theme="dark"] .client-feedback-row.is-unread { border-left-colo
 .client-nav form { margin: 0; }
 .client-nav .client-nav-out { margin-left: auto; }
 .client-nav .client-nav-out button { border-color: var(--line, #5C6B80); }
-.client-nav-badge { display: inline-block; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: var(--card-bg); font-size: 0.75rem; font-weight: 800; line-height: 1.5; }
+.client-nav-badge { display: inline-block; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: var(--card-bg); font-size: 0.8125rem; font-weight: 800; line-height: 1.5; }
 .client-nav a[aria-current="page"] .client-nav-badge { background: var(--btn2-text); color: var(--btn2-bg); }
 @media (max-width: 560px) {
   .client-nav ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
@@ -3691,24 +3699,6 @@ html.signal.client .client-dash .client-card { margin-top: 0; display: flex; fle
 .client-update-nobody { margin: 12px 0 0; }
 .client-update-nobody p { margin: 0; }
 
-/* Client footer: "Contact Tylilo, LLC" opens the messages panel (includes/messages-panel.php). */
-html.signal .site-footer .footer-contact {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 6px;
-  padding: 0 18px;
-  border: 1px solid var(--hero-text);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--hero-text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-html.signal .site-footer .footer-contact:hover { background: rgba(255, 246, 234, 0.12); text-decoration: none; }
-html.signal .site-footer .footer-contact:focus-visible { outline: 3px solid #FFE08A; outline-offset: 2px; }
 
 
 /* Messages panel (includes/messages-panel.php, assets/js/messages.js). */
@@ -3768,7 +3758,7 @@ html.signal.client .site-footer { padding-bottom: 96px; }
 .chat-avatar { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; }
 .chat-head-text { flex: 1 1 auto; min-width: 0; }
 .chat-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
-.chat-head p { margin: 2px 0 0; font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+.chat-head p { margin: 2px 0 0; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .chat-close {
   display: inline-flex;
   align-items: center;
@@ -3808,7 +3798,7 @@ html.signal.client .site-footer { padding-bottom: 96px; }
 .from-us .chat-bubble { background: var(--page-bg); color: var(--ink); border-bottom-left-radius: 4px; }
 .from-you .chat-bubble { background: var(--btn2-bg); color: var(--btn2-text); border-bottom-right-radius: 4px; }
 .is-system .chat-bubble { background: transparent; border: 1px solid var(--line); }
-.chat-meta { margin: 4px 4px 0; font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.chat-meta { margin: 4px 4px 0; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .chat-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 12px; }
 .chat-chips[hidden] { display: none; }
 .chat-chip {
@@ -3828,11 +3818,11 @@ html.signal.client .site-footer { padding-bottom: 96px; }
 .chat-guest[hidden] { display: none; }
 .chat-guest legend { padding: 0; margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 .chat-guest-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.chat-guest label { display: block; min-height: 0; margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; }
+.chat-guest label { display: block; min-height: 0; margin: 0 0 4px; font-size: 0.875rem; font-weight: 600; }
 .chat-guest input { min-height: 44px; font-size: 1rem; }
 .chat-guest .field-error { margin: 4px 0 0; }
 .chat-turnstile:empty { display: none; }
-.chat-as { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.chat-as { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .chat-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); font-weight: 600; font-size: 0.9rem; }
 .chat-error[hidden] { display: none; }
 .chat-input {
@@ -3874,7 +3864,7 @@ html.signal.client .site-footer { padding-bottom: 96px; }
 }
 .chat-send:disabled { opacity: 0.6; cursor: progress; }
 .chat-send:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.chat-hint { margin: 0 4px; font-size: 0.75rem; color: var(--muted); }
+.chat-hint { margin: 0 4px; font-size: 0.875rem; color: var(--muted); }
 @media (max-width: 520px) {
   .chat-panel {
     inset: 0;
@@ -3897,7 +3887,7 @@ html.signal.client .site-footer { padding-bottom: 96px; }
 .msg-item { padding: 10px 14px; border-left: 4px solid var(--line); border-radius: 4px; background: var(--chip-bg); }
 .msg-item.msg-admin { border-left-color: var(--ink); }
 .msg-item.msg-system, .msg-item.msg-bot { opacity: 0.85; }
-.msg-meta { margin: 0 0 4px; font-size: 0.85rem; }
+.msg-meta { margin: 0 0 4px; font-size: 0.875rem; }
 .msg-text { margin: 0; overflow-wrap: anywhere; }
 .msg-reply { display: grid; gap: 8px; margin: 16px 0; }
 .msg-snippet { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
