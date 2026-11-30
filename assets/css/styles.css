@@ -3690,3 +3690,85 @@ html.signal.client .client-dash .client-card { margin-top: 0; display: flex; fle
 .client-update-skip a { font-weight: 700; text-decoration: underline; text-underline-offset: 0.16em; display: inline-flex; align-items: center; min-height: 24px; }
 .client-update-nobody { margin: 12px 0 0; }
 .client-update-nobody p { margin: 0; }
+
+/* Client footer: "Contact Tylilo, LLC" opens a contact window (includes/contact-dialog.php). */
+html.signal .site-footer .footer-contact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 1px solid var(--hero-text);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--hero-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+html.signal .site-footer .footer-contact:hover { background: rgba(255, 246, 234, 0.12); text-decoration: none; }
+html.signal .site-footer .footer-contact:focus-visible { outline: 3px solid #FFE08A; outline-offset: 2px; }
+
+.contact-dialog {
+  width: min(34rem, calc(100% - 1.5rem));
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  margin: auto;
+  padding: 20px 22px 22px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(7, 20, 40, 0.35);
+  text-align: left;
+}
+.contact-dialog-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.contact-dialog-bar h2 { margin: 6px 0 0; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.contact-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: -4px -8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.contact-dialog-close:hover { background: var(--chip-bg); }
+.contact-dialog-intro { margin: 6px 0 16px; color: var(--muted); }
+.contact-dialog form { display: grid; gap: 14px; }
+.contact-dialog form[hidden], .contact-dialog [hidden] { display: none !important; }
+.contact-dialog label { display: block; min-height: 0; margin: 0 0 6px; font-size: 0.9375rem; font-weight: 600; }
+.contact-dialog .field-error { margin: 6px 0 0; }
+.contact-dialog .form-status { margin: 0 0 14px; }
+.contact-dialog .turnstile-slot:empty { display: none; }
+.contact-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.contact-dialog .btn { min-height: 44px; padding: 0 22px; }
+.contact-dialog-cancel {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+}
+.contact-dialog-done { margin-top: 4px; }
+@media (max-width: 400px) {
+  .contact-dialog { padding: 16px 16px 18px; }
+  .contact-dialog-actions .btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contact-dialog[open] { animation: contact-dialog-in 140ms ease-out; }
+  @keyframes contact-dialog-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}

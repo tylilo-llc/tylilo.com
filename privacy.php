@@ -109,7 +109,7 @@ require __DIR__ . '/includes/head.php';
         <p>To slow down repeated submissions, we store a hash of the network address with the time of the save, not the address itself. That hash cannot be turned back into the address, and we delete it after it is no longer needed for the limit. We also store a hash of a single-use start token so the same game cannot be saved twice. The leaderboard does not set a cookie.</p>
 
         <h2>What we don’t add</h2>
-        <p>The site code does not include analytics, ads, or third-party tracking scripts. The contact form and the inquiry form load Cloudflare Turnstile, described above, only to tell people from bots. Fonts are files on this site, not a font service.</p>
+        <p>The site code does not include analytics, ads, or third-party tracking scripts. The contact form, the contact window in the client account footer, and the inquiry form load Cloudflare Turnstile, described above, only to tell people from bots. The contact window is the same contact form, handled the same way, and loads Turnstile only when you open it. Fonts are files on this site, not a font service.</p>
 
         <h2>Hosting</h2>
         <p>The site is hosted on HostM. Like most web hosts, their servers may keep ordinary access logs, such as an IP address, browser type, and the time of a visit. This site’s pages do not turn on a separate analytics log.</p>
