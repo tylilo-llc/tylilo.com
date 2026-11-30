@@ -43,6 +43,7 @@ function tylilo_admin_menu_groups(array $user): array
         if (tylilo_admin_client_feedback_shown()) {
             $consulting[] = ['/admin/client-feedback.php', 'Client feedback'];
         }
+        $consulting[] = ['/admin/messages.php', 'Messages'];
         $consulting[] = ['/admin/client-updates.php', 'Client updates'];
     }
     if ($consulting !== []) {
@@ -132,6 +133,21 @@ function tylilo_admin_client_feedback_unread(array $user): int
     }
 }
 
+/** Unread message conversations for this admin (Consulting → Messages). */
+function tylilo_admin_messages_unread(array $user): int
+{
+    if (!tylilo_admin_can($user, 'clients')) {
+        return 0;
+    }
+    try {
+        require_once dirname(__DIR__) . '/includes/messages.php';
+
+        return tylilo_messages_unread_count((int) ($user['id'] ?? 0));
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
 /** The Client feedback page shows while feedback is on (preview) or while items remain. */
 function tylilo_admin_client_feedback_shown(): bool
 {
@@ -181,6 +197,8 @@ function tylilo_admin_menu_html(array $user, string $path): string
                 $unread = tylilo_admin_inquiries_unread($user);
             } elseif ($href === '/admin/client-feedback.php') {
                 $unread = tylilo_admin_client_feedback_unread($user);
+            } elseif ($href === '/admin/messages.php') {
+                $unread = tylilo_admin_messages_unread($user);
             }
             if ($unread > 0) {
                 $aria = ' aria-label="' . tylilo_e($label . ', ' . $unread . ' unread') . '"';
@@ -265,6 +283,8 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
                 $body .= '<p>' . ($feedbackUnread === 0 ? 'No unread client feedback.' : ($feedbackUnread === 1 ? '1 unread client feedback item.' : $feedbackUnread . ' unread client feedback items.')) . '</p>';
                 $clientFeedbackAction = ['/admin/client-feedback.php', 'View client feedback', $feedbackUnread];
             }
+            $messagesUnread = tylilo_admin_messages_unread($user);
+            $body .= '<p>' . ($messagesUnread === 0 ? 'No unread messages.' : ($messagesUnread === 1 ? '1 unread message conversation.' : $messagesUnread . ' unread message conversations.')) . '</p>';
         }
         if (tylilo_admin_can($user, 'contacts.view')) {
             $body .= '<p>' . ($people === 0 ? 'No contact profiles yet.' : ($people === 1 ? '1 person in Contacts.' : $people . ' people in Contacts.')) . '</p>';
@@ -272,6 +292,7 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         }
         if (tylilo_admin_can($user, 'clients')) {
             $actions[] = ['/admin/clients.php', 'View clients'];
+            $actions[] = ['/admin/messages.php', 'View messages', $messagesUnread ?? 0];
             if (isset($clientFeedbackAction)) {
                 $actions[] = $clientFeedbackAction;
             }

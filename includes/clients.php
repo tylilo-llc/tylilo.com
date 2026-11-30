@@ -719,6 +719,8 @@ function tylilo_client_delete(int $id, array $actor): bool
         return $data;
     });
     if ($done) {
+        require_once __DIR__ . '/messages.php';
+        tylilo_messages_delete_for_client($id);
         tylilo_client_activity((int) ($actor['id'] ?? 0), (string) ($actor['username'] ?? ''), 'client-delete', 'Deleted client #' . $id);
     }
 
