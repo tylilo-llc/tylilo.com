@@ -31,5 +31,5 @@ return [
     ['at' => '2026-11-29 17:45', 'text' => 'What’s new in the menu shows how many updates you have not seen yet.'],
     ['at' => '2026-11-29 17:45', 'text' => 'A new Your details page shows what we hold for your account and lets you change your password.'],
     ['at' => '2026-11-29 17:45', 'text' => 'While you browse the site, a Back to your account link is always at the top.'],
-    ['at' => '2026-11-29 19:54', 'text' => 'Contact Tylilo, LLC in the footer opens a short message form right on the page.'],
+    ['at' => '2026-11-29 19:52', 'text' => 'Contact Tylilo, LLC in the footer opens a short message form right on the page.'],
 ];
