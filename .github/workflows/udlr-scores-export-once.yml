@@ -1,0 +1,75 @@
+# One-time READ-ONLY export of the arcade scores database for the udlr.games staging import.
+# Runs only on pushes to this branch. It downloads (FTPS RETR only, never uploads, renames or
+# deletes), encrypts the files to a public key whose private half lives only on Ryan's agent box,
+# and keeps the encrypted bundle as a 1-day artifact. Nothing is printed except file sizes.
+
+name: UDLR scores export (read-only, once)
+
+on:
+  push:
+    branches:
+      - udlr-scores-export-once
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download scores files over FTPS (read-only)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -uo pipefail
+          umask 077
+          mkdir -p out
+          dir="${FTP_SERVER_DIR:-public_html/}"; dir="${dir#/}"; case "$dir" in */) ;; *) dir="${dir}/" ;; esac
+          web="${dir%/}"; parent=$(dirname "$web")
+          if [ "$parent" = "." ] || [ "$parent" = "/" ]; then sib="tylilo-data"; else sib="${parent}/tylilo-data"; fi
+          n=0
+          for loc in "sibling|$sib" "webroot-tylilo-data|${dir}tylilo-data" "webroot-data|${dir}data"; do
+            tag="${loc%%|*}"; path="${loc#*|}"
+            for f in scores.sqlite scores.sqlite-wal scores.sqlite-journal scores.json; do
+              if curl --silent --ftp-ssl --ssl-reqd --ftp-pasv --fail                    --user "${FTP_USERNAME}:${FTP_PASSWORD}"                    -o "out/${tag}__${f}" "ftp://${FTP_SERVER}/${path}/${f}"; then
+                echo "found ${tag}/${f} ($(stat -c %s "out/${tag}__${f}") bytes)"; n=$((n+1))
+              else
+                rm -f "out/${tag}__${f}"
+              fi
+            done
+          done
+          echo "files downloaded: $n"
+          [ "$n" -gt 0 ]
+      - name: Encrypt the bundle
+        run: |
+          set -euo pipefail
+          umask 077
+          cat > pub.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEArX2tLxqRgQF3IShKGsXW
+          oRSXjCesFyAYn4UOYbjKGZnD7G2JbNrrBeRyAkfWgSNgOlWAzAcJD6TLDu0tDcbs
+          evQ0OIAQkQlVNY+CqV/IEb4zdPRAb651xuhsII7JqzysqFTG81wD/zWmZ7vSNT5v
+          BYIy5ApinBODCBDsB09IeaBsrFUPhReg78RSp5F3ezNrBnEln57hh2xBd02E1jrj
+          sW+tLRz/HUEMfHmB+8EjOw5JE4AgJ45FmQQ1aT3qIkE8sMPRTpSB03ZFrEyyYADi
+          aZzq/oL3HW7WAFFxT5WlNhx80KarKKdaNKmUlCcx4/J9exF1zV2CGPClDqMAJLUQ
+          VWSTTVHjQIkUN/GcTkm5eHpRxaRN9QukgaqGSC9O89Erd/V3rBYQZVU7VJNXHm3T
+          Vf2AyOB4JWviazxhWMgOuRaliaANMsa8zpzhOOqUeZ6fYw+YbY8jUsvI5yP1p05k
+          6oryMPpEFs0eapghRL6p3sTgKJ8BlOPpnw+QQ6cAsrZ1AgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          sed -i 's/^ *//' pub.pem
+          tar -czf bundle.tgz -C out .
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k.txt -in bundle.tgz -out bundle.tgz.enc
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out k.bin
+          mkdir enc && mv bundle.tgz.enc k.bin enc/
+          rm -rf out bundle.tgz k.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: udlr-scores-export-encrypted
+          path: enc/
+          retention-days: 1
