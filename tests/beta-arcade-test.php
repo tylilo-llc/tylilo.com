@@ -41,7 +41,7 @@ check(tylilo_beta_stage('crash-cars') === 'alpha' && tylilo_beta_stage('jumpy-ju
 check(count($early) === 1 && $early[0]['slug'] === 'crash-cars' && $early[0]['badge'] === 'Alpha' && $early[0]['href'] === '/arcade/crash-cars/', 'the Arcade section lists only Crash Cars by default, with an Alpha badge');
 
 $path = tylilo_beta_arcade_public_file('crash-cars');
-check(is_string($path) && is_file($path) && md5_file($path) === '875c72a7b950fa554cab0faa293e0fbd', 'the public Crash Cars file is the unchanged 2.4.1 build');
+check(is_string($path) && is_file($path) && md5_file($path) === '2c1fa303c9af3681ee53c2471acd3a6f', 'the public Crash Cars file is the unchanged 2.4.2 build');
 check(tylilo_beta_arcade_public_file('solitaire') === null, 'released Arcade games are not served through the beta gate file helper');
 
 $htaccess = (string) file_get_contents($root . '/.htaccess');
@@ -162,7 +162,7 @@ check(is_file($starbase) && md5_file($starbase) === 'fc4a0aaa283bacf5d12c569fc49
 $jumpy = $root . '/beta/jumpy-jumperton/index.html';
 check(is_file($jumpy) && md5_file($jumpy) === '6ea36927d3d99b797aed076b822af468', 'the Jumpy Jumperton file is the unchanged 1.6 Alpha build');
 check(empty(tylilo_beta_visibility_defaults()['jumpy-jumperton']), 'Jumpy Jumperton still defaults to hidden from the Arcade');
-check(is_string($crashFile) && md5_file($crashFile) === '875c72a7b950fa554cab0faa293e0fbd', 'the public Crash Cars file stays the unchanged 2.4.1 build after the stage work');
+check(is_string($crashFile) && md5_file($crashFile) === '2c1fa303c9af3681ee53c2471acd3a6f', 'the public Crash Cars file stays the unchanged 2.4.2 build after the stage work');
 
 echo "\n{$checks} checks, {$failed} failed\n";
 

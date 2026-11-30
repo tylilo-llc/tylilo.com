@@ -865,7 +865,7 @@ function waterAt(x, z) { return Math.abs(x) > RAIL_X + 0.15 && terrainH(x, z) < 
 
 // ---------------- settings (persisted) ----------------
 // Single version string: the page title and the corner label are both set from this.
-const VERSION = '2.4.1';
+const VERSION = '2.4.2';
 document.title = 'CRASH CARS ' + VERSION + ' ALPHA';
 { const verEl = document.getElementById('ver'); if (verEl) verEl.textContent = 'v' + VERSION; }
 const SKEY = 'crashcars.settings.v1';
@@ -1517,6 +1517,9 @@ class Car {
     if (T.wiper) for (const px of T.wiper.px) { const m = new THREE.Mesh(T.wiper.geo, chromeMat); m.position.set(px, T.wiper.y, T.wiper.z); m.rotation.z = Math.PI; this.vis.add(m); this.wipers.push(m); }
     this.applyLivery();
     scene.add(this.root);
+    // 2.4.2: pooled cars (traffic before spawn, police, plows, sandbox piles) must not sit at the
+    // world origin. y=0 there is the median, and a body whose origin is the ride height is half buried.
+    if (!this.isPlayer) this.pos.set(0, -40, 0);
     // 2.1: small repeated parts (tyres, hubs, wipers, detachable trim) are drawn through shared InstancedMeshes
     this.batched = [...this.wheels.flatMap(w => [w.tire, w.hub]), ...this.wipers, ...this.detachables.filter(m => !this.wheels.some(w => w.tire === m))];
     this._dec = []; this.trackDecals(); carReg.push(this);
@@ -1570,7 +1573,7 @@ class Car {
       mesh.visible = true; mesh.material = this.matFor(key);
       if (mesh.userData.deformed) { mesh.geometry.dispose(); mesh.geometry = mesh.userData.orig; mesh.userData.deformed = false; }
     }
-    initDamage(this); this.hazard = false; this.onFire = false; this.applyLivery();
+    initDamage(this); this._wheelPend = false; this.hazard = false; this.onFire = false; this.applyLivery();
     for (const w of this.wipers || []) { w.visible = true; w.rotation.z = Math.PI; }
     this.vis.scale.set(1, 1, 1); this.vis.rotation.set(0, 0, 0);
     this.flipAwarded = false; this.burnt = false;
@@ -1625,25 +1628,31 @@ class Particles {
     this.kind = kind; this.max = max; this.i = 0; this.p = []; this.alpha = alpha;
     if (alpha) { this.aA = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); this.aA.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iAlpha', this.aA); softAlphaMat(mat); this.mesh.renderOrder = 2; }
     const z = new THREE.Matrix4().makeScale(0, 0, 0), white = new THREE.Color(1, 1, 1);
-    for (let i = 0; i < max; i++) { this.p.push({ life: 0, max: 1, pos: new V3(), vel: new V3(), size: 1, a: 1, q: new THREE.Quaternion() }); this.mesh.setMatrixAt(i, z); this.mesh.setColorAt(i, white); }
+    for (let i = 0; i < max; i++) { this.p.push({ life: 0, max: 1, pos: new V3(), vel: new V3(), size: 1, a: 1, q: new THREE.Quaternion(), deadN: 0 }); this.mesh.setMatrixAt(i, z); this.mesh.setColorAt(i, white); }
     scene.add(this.mesh);
   }
   spawn(pos, vel, life, size, color, alpha) {
     const k = this.i; this.i = (this.i + 1) % this.max; const p = this.p[k];
-    p.pos.copy(pos); p.vel.copy(vel); p.life = p.max = life; p.size = size; p.a = alpha === undefined || alpha < 0 ? this.alpha : alpha;
+    p.pos.copy(pos); p.vel.copy(vel); p.life = p.max = life; p.size = size; p.deadN = 0; p.a = alpha === undefined || alpha < 0 ? this.alpha : alpha;
     p.q.setFromEuler(new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)));
     if (color !== undefined) { this.mesh.setColorAt(k, _c.set(color)); this.mesh.instanceColor.needsUpdate = true; }
   }
   update(dt) {
     let any = false; const A = this.aA ? this.aA.array : null;
     for (let i = 0; i < this.max; i++) {
-      const p = this.p[i]; if (p.life <= 0) continue;
+      const p = this.p[i];
+      if (p.life <= 0) {
+        // 2.4.2: keep writing an off-world zero-scale matrix after death so a missed GPU upload
+        // cannot leave the puff frozen in the air, and so it actually expires.
+        if (p.deadN > 0) { p.deadN--; any = true; _m.makeScale(0, 0, 0); _m.setPosition(0, -400, 0); this.mesh.setMatrixAt(i, _m); if (A) A[i] = 0; }
+        continue;
+      }
       any = true; p.life -= dt; const t = 1 - p.life / p.max;
       let s;
       if (this.kind === 'spark') { p.vel.y -= 30 * dt; p.vel.multiplyScalar(1 - 1.5 * dt); s = p.size * (1 - t); if (p.pos.y < 0.05) { p.pos.y = 0.05; p.vel.y *= -0.4; } }
       else if (A) { p.vel.multiplyScalar(1 - 2.2 * dt); p.vel.y += 1.5 * dt; s = p.size * (0.5 + 1.15 * Math.sqrt(t)); }
       else { p.vel.multiplyScalar(1 - 2.2 * dt); p.vel.y += (this.kind === 'fire' ? 5 : 1.5) * dt; s = p.size * (0.45 + 1.4 * Math.sqrt(t)) * (t > 0.65 ? (1 - t) / 0.35 : 1); }
-      if (p.life <= 0) s = 0;
+      if (p.life <= 0) { s = 0; p.deadN = 3; }
       p.pos.addScaledVector(p.vel, dt);
       if (A) { const fi = Math.min(1, t / 0.08), fo = t < 0.25 ? 1 : Math.pow((1 - t) / 0.75, 1.3); A[i] = p.life <= 0 ? 0 : p.a * fi * fo * rayFade(p.pos, s); }
       else if (this.kind === 'fire' && _pRay) s *= 0.35 + 0.65 * rayFade(p.pos, s); // flames never blot out the car either
@@ -1985,7 +1994,12 @@ const _dq = new THREE.Quaternion();
 function updateDebris(dt) {
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i]; d.life -= dt;
-    if (d.rest) { if (d.life <= 0) { scene.remove(d.mesh); debris.splice(i, 1); } else if (d.life < 1) d.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); continue; }
+    if (d.rest) {
+      const rp = d.mesh.position, rgy = groundAt(rp.x, rp.z) + d.r;
+      // 2.4.2: never leave a "resting" part hanging in the air (it must keep falling, then expire)
+      if (rp.y > rgy + 0.45) d.rest = false;
+      else { if (d.life <= 0) { scene.remove(d.mesh); debris.splice(i, 1); } else if (d.life < 1) d.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 3)); continue; }
+    }
     d.vel.y -= G * dt; d.mesh.position.addScaledVector(d.vel, dt);
     const p = d.mesh.position;
     const wy = Math.abs(p.x) > RAIL_X ? waterAt(p.x, p.z) : null;
@@ -2127,6 +2141,7 @@ function spawnPile(z) {
 // ---------------- damage model ----------------
 function initDamage(c) {
   c.dmg = { front: 100, rear: 100, left: 100, right: 100, wheels: (c.wheels || []).map(() => 100), lost: 0, total: 0, glass: 0, lastGround: -9 };
+  c._wheelPend = false;
   c.disabled = false;
 }
 const DEFORM_KEYS = ['body', 'glass', 'cargo', 'stripe', 'rstripe', 'sideR', 'sideL', 'lower', 'roof'];
@@ -2176,7 +2191,16 @@ function applyDamage(c, pWorld, dirWorld, amount) {
   // nearest wheel / suspension
   let wi = -1, best = 1e9;
   c.wheels.forEach((w, i) => { if (d.wheels[i] <= 0) return; const dd = w.pivot.position.distanceToSquared(_pl); if (dd < best) { best = dd; wi = i; } });
-  if (wi >= 0 && best < 3.5) { d.wheels[wi] -= amount * 0.85; if (d.wheels[wi] <= 0) { d.wheels[wi] = 0; d.lost++; detachPart(c, c.wheels[wi].tire, 12, null); } }
+  if (wi >= 0 && best < 3.5) {
+    d.wheels[wi] -= amount * 0.85;
+    if (d.wheels[wi] <= 0) {
+      d.wheels[wi] = 0;
+      // 2.4.2: a wheel that fails in the air stays bolted to the body and follows it.
+      // It is only spawned as debris once the car is back on the ground (see dropPendingWheels).
+      if (c.state === 'free' && !c.touching) c._wheelPend = true;
+      else if (c.wheels[wi].tire.visible) { d.lost++; detachPart(c, c.wheels[wi].tire, 12, null); }
+    }
+  }
   deform(c, _pl, _dl, amount);
   spillOnDamage(c, pWorld, amount, zone);
   if (amount > 12 || d.total > 70) crackGlass(c, d.total > 170 || amount > 50 ? 2 : 1);
@@ -2285,7 +2309,17 @@ function npcRecovered(c) { // NPC landed on its wheels and is still operable: re
   c.laneX = Math.abs(c.pos.x - lanes[0]) < Math.abs(c.pos.x - lanes[1]) ? lanes[0] : lanes[1];
   c.laneT = 2; c.pullOver = false; c.recovered = (c.recovered || 0) + 1;
 }
+function dropPendingWheels(c) {
+  if (!c._wheelPend || !c.dmg) return;
+  c._wheelPend = false;
+  c.dmg.wheels.forEach((h, i) => {
+    const tire = c.wheels[i] && c.wheels[i].tire;
+    if (h <= 0 && tire && tire.visible) { c.dmg.lost++; detachPart(c, tire, 12, null); }
+  });
+  checkDisabled(c);
+}
 function enterDrive(c) {
+  dropPendingWheels(c);
   c.fwd(_f); c.heading = Math.atan2(_f.x, _f.z);
   c.speed = c.vel.x * Math.sin(c.heading) + c.vel.z * Math.cos(c.heading);
   c.state = 'drive'; c.angVel.set(0, 0, 0);
@@ -2601,6 +2635,7 @@ function freeStep(c, dt, inp) {
   }
   c.outside = Math.abs(c.pos.x) > RAIL_X + 0.1;
   c.touching = touching;
+  if (touching && c._wheelPend) dropPendingWheels(c);
   if (touching) {
     c.up(_u);
     if (canRecover(c) && _u.y > 0.82 && c.angVel.length() < 3 && Math.abs(c.vel.y) < 4) { enterDrive(c); if (!c.isPlayer) npcRecovered(c); return; }
@@ -3575,7 +3610,9 @@ function dropChunk(ch) { for (const m of ch.terr) { scene.remove(m); terrPool.pu
 let propsDirty = true;
 function propMatrix(p, out) {
   const f = p.fall, sc = f && f.sc !== undefined ? f.sc : 1;
-  _es.set(p.s * p.sx * sc, p.s * p.sy * (p.flat ? 0.28 : 1) * sc, p.s * p.sz * sc);
+  // 2.4.2: a bad scale (NaN or a runaway) was able to plant a huge prop in the verge. Houses top out at 13.
+  const cx = clamp(p.s * p.sx * sc, 0, 16), cy = clamp(p.s * p.sy * (p.flat ? 0.28 : 1) * sc, 0, 16), cz = clamp(p.s * p.sz * sc, 0, 16);
+  _es.set(cx, cy, cz);
   _eq.setFromAxisAngle(UPY, p.rot);
   if (f && f.mode === 'bush') { // 2.3: uprooted bush tumbles about its centre
     _eq.premultiply(_dqf.setFromAxisAngle(f.axis, f.rot || 0));
@@ -6112,6 +6149,12 @@ function renderPrep() {
     }
     _bS.center.copy(root.position); _bS.radius = car.L * 0.75 + 1.5;
     if (!_bFr.intersectsSphere(_bS) && root.position.distanceToSquared(pp) > SHADOW_NEAR2) continue;
+    // 2.4.2: a corrupted scale turns one body into a giant roadside car. Snap it back, then
+    // refresh the wheel chain so a launch can't leave tyres on a stale world matrix.
+    let rescale = false;
+    if (car.root.scale.x !== 1 || car.root.scale.y !== 1 || car.root.scale.z !== 1) { car.root.scale.set(1, 1, 1); rescale = true; }
+    if (car.vis.scale.x !== 1 || car.vis.scale.y !== 1 || car.vis.scale.z !== 1) { car.vis.scale.set(1, 1, 1); rescale = true; }
+    if (rescale || car.state === 'free') car.root.updateWorldMatrix(true, true);
     const bt = car.batched;
     for (let k = 0; k < bt.length; k++) {
       const m = bt[k];
