@@ -5,4 +5,3 @@
 *.woff2 binary
 *.svg text eol=lf
 assets/img/logo.svg binary
-*.vcf -text

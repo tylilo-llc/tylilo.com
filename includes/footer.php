@@ -18,11 +18,11 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <p class="footer-label">Help</p>
         <a href="/privacy#client-accounts">Privacy</a>
         <a href="/accessibility">Accessibility</a>
-        <a href="/assets/contact/Tylilo-LLC.vcf" type="text/vcard" aria-label="Contact card for Tylilo, LLC">Contact card</a>
-        <a href="mailto:<?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?>">Email <?= tylilo_e(defined('TYLILO_CLIENT_HELP_EMAIL') ? TYLILO_CLIENT_HELP_EMAIL : TYLILO_CONTACT_EMAIL) ?></a>
+        <a class="footer-contact" href="/#contact" data-contact-open>Contact <?= tylilo_e(TYLILO_LEGAL_NAME) ?></a>
       </nav>
     </div>
     <p class="legal">© <?= tylilo_e(TYLILO_YEAR) ?> <?= tylilo_e(TYLILO_LEGAL_NAME) ?></p>
+<?php require __DIR__ . '/contact-dialog.php'; ?>
 <?php elseif (!tylilo_request_is_admin()): ?>
     <div class="footer-pro">
       <div class="footer-brand">
@@ -56,6 +56,9 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
     <p class="admin-footer-line"><?php if ($tyliloFooterUser !== null): ?>Signed in as <strong><?= tylilo_e((string) ($tyliloFooterUser['username'] ?? '')) ?></strong><span aria-hidden="true"> · </span><?php endif; ?><?= tylilo_is_preview() ? 'Preview site' : 'Live site' ?><span aria-hidden="true"> · </span><a href="/privacy">Privacy</a><span aria-hidden="true"> · </span><a href="/accessibility">Accessibility</a></p>
 <?php endif; ?>
   </footer>
+<?php if (!empty($tyliloContactDialog)): ?>
+  <script src="<?= tylilo_e(tylilo_asset('/assets/js/contact-dialog.js')) ?>" defer></script>
+<?php endif; ?>
 <?php if (!empty($pageA2hs)): ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/a2hs.js')) ?>" defer></script>
 <?php endif; ?>

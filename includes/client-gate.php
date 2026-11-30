@@ -49,7 +49,6 @@ function tylilo_client_gate_types(): array
         'vtt' => 'text/vtt; charset=UTF-8',
         'mp4' => 'video/mp4',
         'webm' => 'video/webm',
-        'vcf' => 'text/vcard; charset=UTF-8',
     ];
 }
 
@@ -154,10 +153,6 @@ function tylilo_client_gate_send_static(string $file, string $method, string $qu
     $mtime = (int) filemtime($file);
     header('Content-Type: ' . $type);
     header('X-Content-Type-Options: nosniff');
-    if ($ext === 'vcf') {
-        // Opens the contact card (Add to Contacts) on phones and Macs.
-        header('Content-Disposition: inline; filename="' . basename($file) . '"');
-    }
     header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
     if (preg_match('/(^|&)v=[0-9]+$/', $query) === 1) {
         header('Cache-Control: private, max-age=31536000, immutable');
