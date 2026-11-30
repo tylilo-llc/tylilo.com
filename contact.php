@@ -6,26 +6,7 @@ require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/includes/contact-lib.php';
 require __DIR__ . '/includes/turnstile.php';
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-// The footer contact window (assets/js/contact-dialog.js) asks for a form
-// token when it opens and posts with format=json. Everything else is the
-// same handling as the homepage form.
-$wantsJson = ($method === 'POST' && ($_POST['format'] ?? '') === 'json')
-    || ($method === 'GET' && ($_GET['form'] ?? '') === 'token');
-
-$json = static function (array $payload): void {
-    header('Content-Type: application/json; charset=UTF-8');
-    header('Cache-Control: no-store, private');
-    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    exit;
-};
-
-if ($method !== 'POST') {
-    if ($wantsJson) {
-        tylilo_session_start();
-        $json(['ok' => true, 'csrf' => tylilo_csrf_token()]);
-    }
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     header('Location: /#contact', true, 303);
     exit;
 }
@@ -41,9 +22,6 @@ $turnstileToken = is_string($_POST['cf-turnstile-response'] ?? null) ? $_POST['c
 $remoteIp = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '';
 $turnstile = tylilo_turnstile_verify($turnstileToken, $remoteIp);
 if (!$turnstile['ok']) {
-    if ($wantsJson) {
-        $json(['ok' => false, 'errors' => ['form' => $turnstile['error']], 'csrf' => tylilo_csrf_token()]);
-    }
     $_SESSION['contact_flash'] = [
         'success' => false,
         'errors' => ['form' => $turnstile['error']],
@@ -56,14 +34,7 @@ if (!$turnstile['ok']) {
 $expected = is_string($_SESSION['csrf'] ?? null) ? $_SESSION['csrf'] : '';
 $result = tylilo_validate_contact($_POST, $expected);
 
-$redirect = static function (array $flash) use ($wantsJson, $json): void {
-    if ($wantsJson) {
-        $json([
-            'ok' => !empty($flash['success']),
-            'errors' => $flash['errors'] ?? [],
-            'csrf' => tylilo_csrf_token(),
-        ]);
-    }
+$redirect = static function (array $flash): void {
     $_SESSION['contact_flash'] = $flash;
     header('Location: /#contact', true, 303);
     exit;

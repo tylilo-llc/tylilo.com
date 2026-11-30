@@ -39,7 +39,7 @@ function tylilo_notify_events(): array
     return [
         'client_feedback' => ['label' => 'New client feedback', 'hint' => 'A client sends feedback on the site.', 'permission' => 'clients', 'default' => true],
         'inquiry' => ['label' => 'New consulting inquiry', 'hint' => 'Someone sends the inquiry form.', 'permission' => 'inquiries.view', 'default' => true],
-        'contact' => ['label' => 'New contact message', 'hint' => 'Someone sends the contact form (the message itself is in the consulting inbox).', 'permission' => 'inquiries.view', 'default' => true],
+        'contact' => ['label' => 'New contact message', 'hint' => 'Someone sends the contact form or a message from the Contact Tylilo, LLC panel (the message itself is in the consulting inbox and admin Messages).', 'permission' => 'inquiries.view', 'default' => true],
         'client_setup' => ['label' => 'Client set up their account', 'hint' => 'A client accepts their invite and chooses a username and password.', 'permission' => 'clients', 'default' => false],
         'client_optout' => ['label' => 'Client turned off update emails', 'hint' => 'A client turns off client-area update emails.', 'permission' => 'clients', 'default' => false],
         'game_feedback' => ['label' => 'New game feedback', 'hint' => 'A team member adds Arcade game feedback in admin.', 'permission' => 'feedback', 'default' => false],
@@ -417,6 +417,18 @@ function tylilo_notify_contact(): void
         'message' => 'Someone sent the contact form. The message is in the consulting inbox.',
         'path' => '/admin/',
         'tags' => ['envelope'],
+        'priority' => 3,
+    ]);
+}
+
+/** A message in the Contact Tylilo, LLC panel (uses the contact event; never the message text). */
+function tylilo_notify_message(int $threadId, int $clientId): void
+{
+    tylilo_notify('contact', [
+        'title' => 'New message',
+        'message' => ($clientId > 0 ? tylilo_notify_client_label_by_id($clientId) : 'A visitor on the client sign-in page') . ' sent a message. Open Messages to read and reply.',
+        'path' => '/admin/messages.php?id=' . $threadId,
+        'tags' => ['speech_balloon'],
         'priority' => 3,
     ]);
 }
