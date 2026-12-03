@@ -140,6 +140,7 @@ check(str_contains($js, "'Escape'") && str_contains($js, 'setPointerCapture'), '
 $agents = (string) file_get_contents($root . '/AGENTS.md');
 check(str_contains($agents, 'Ready to do next') && str_contains($agents, 'never act on the Up Next order alone'), 'AGENTS.md says to act only on ready items, never on order alone');
 check(str_contains($agents, 'sort=rank') && str_contains($agents, 'ready=1'), 'AGENTS.md documents the API rank and ready options');
+check(str_contains($agents, 'discuss_first') && str_contains($agents, 'Discuss first'), 'AGENTS.md documents the discuss_first field');
 
 shell_exec('rm -rf ' . escapeshellarg($dir));
 echo "\n{$checks} checks, {$failed} failed\n";

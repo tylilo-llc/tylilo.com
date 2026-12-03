@@ -3522,6 +3522,74 @@ html.signal.admin .roadmap-row-actions button.roadmap-ready-save {
   .roadmap-row { transition: background-color 0.15s ease; }
 }
 
+.roadmap-filter-search { min-width: min(100%, 16rem); }
+.roadmap-filter-search input[type="search"] {
+  min-height: 44px;
+  width: 100%;
+}
+.roadmap-discuss-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.roadmap-discuss-badge[hidden] { display: none; }
+.roadmap-file-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.roadmap-file-list[hidden] { display: none; }
+.roadmap-file-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #5C6B80);
+  overflow-wrap: anywhere;
+}
+.roadmap-file-list li:first-child { border-top: 0; }
+.roadmap-file-list a {
+  color: var(--focus);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.roadmap-file-remove { margin: 0; }
+html.signal.admin .roadmap-file-remove button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line, #5C6B80);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+}
+html.signal.admin .roadmap-file-remove button:hover { background: var(--chip-bg); }
+.roadmap-file-form { margin-top: 16px; }
+.roadmap-drop {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px dashed var(--line, #5C6B80);
+  border-radius: 4px;
+  background: var(--card-bg);
+}
+.roadmap-drop.is-over {
+  border-color: var(--ink);
+  background: var(--chip-bg);
+}
+.roadmap-drop label { margin-bottom: 8px; }
+.roadmap-drop-hint { margin: 8px 0 0; font-size: 0.875rem; }
+#rm-empty[hidden] { display: none; }
+.roadmap-rows[hidden] { display: none; }
+
 /* Roadmap: the preview shows the live list from tylilo.com. */
 .roadmap-live-source {
   display: flex;
