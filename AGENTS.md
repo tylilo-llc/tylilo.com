@@ -219,4 +219,4 @@ An **update** is a PR merged into `preview` that changes the site: its code, cop
 - **A refresh** means: read the client-facing code and `includes/client-changelog.php` for what changed since the marker, edit `includes/help-content.php` to match (add, reword, or remove articles), update `TYLILO_HELP_REVIEWED` in that file, add the new URLs to `sitemap.xml`, add a line to `includes/client-changelog.php`, run `php tests/help-test.php`, and change the marker below to the number of the refresh PR (add the number in a follow-up commit once the PR is open).
 
 Help refresh threshold: 10 updates
-Help docs last refreshed: PR #0
+Help docs last refreshed: PR #111
