@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Move your UDLR game data</title>
+  <style>
+    body{font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;color:#10202b;background:#f6f8fa}
+    .status{min-height:1.5em;font-weight:700}
+  </style>
+</head>
+<body>
+  <h1>Move your saved game data to udlr.games</h1>
+  <p>This one-time page copies the game settings and on-device scores stored in this browser so they still work on the new UDLR site. It does not copy tylilo.com site settings, and it does not change the live arcade on this site.</p>
+  <p id="status" class="status" role="status">Preparing to copy your saved data…</p>
+  <p><a href="/arcade/">Back to the Arcade on this site</a></p>
+  <script>
+  (function () {
+    var status = document.getElementById('status');
+    var FLAG = 'udlr_migrated_from_tylilo';
+    var DEFAULT_DEST = 'https://udlr.games';
+    var ALLOWED_DEST = {
+      'https://udlr.games': 1,
+      'https://www.udlr.games': 1,
+      'https://preview.udlr-games.pages.dev': 1
+    };
+    var PREFIXES = [
+      'klondike.', 'redRain', 'redReign', 'popSpiral.', 'jungleRescue',
+      'jjHi', 'jjCtl', 'crashcars.settings', 'crashcars.radio', 'udlr_splash_seen_'
+    ];
+    var SITE_SKIP = { 'tylilo-theme': 1, tyliloA2hsDismissed: 1, tylilo: 1, tyliloInquiryDraft: 1 };
+    function say(m) { status.textContent = m; }
+    function dest() {
+      var to = new URLSearchParams(location.search).get('to') || DEFAULT_DEST;
+      try {
+        var u = new URL(to);
+        if (ALLOWED_DEST[u.origin] || /\.udlr-games\.pages\.dev$/.test(u.hostname)) return u.origin;
+      } catch (e) {}
+      return DEFAULT_DEST;
+    }
+    function collect() {
+      var keys = {}, cookies = {};
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (!k || SITE_SKIP[k]) continue;
+          if (PREFIXES.some(function (p) { return k.indexOf(p) === 0; })) keys[k] = localStorage.getItem(k);
+        }
+      } catch (e) {}
+      document.cookie.split(';').forEach(function (part) {
+        var p = part.trim();
+        if (!p) return;
+        var eq = p.indexOf('=');
+        var name = eq === -1 ? p : p.slice(0, eq);
+        var val = eq === -1 ? '' : decodeURIComponent(p.slice(eq + 1));
+        if (/^udlr_splash_seen_[a-z0-9-]+$/.test(name)) cookies[name] = val;
+      });
+      return { type: 'udlr-migrate', keys: keys, cookies: cookies };
+    }
+    if (localStorage.getItem(FLAG) === '1') {
+      say('This browser already copied its UDLR game data. You can open the new site.');
+      return;
+    }
+    var origin = dest();
+    var target = origin + '/migrate/';
+    var payload = collect();
+    var iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width:0;height:0;border:0;position:absolute';
+    iframe.title = 'Transferring saved game data';
+    iframe.src = target;
+    var done = false;
+    function finish(ok, message) {
+      if (done) return;
+      done = true;
+      try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+      say(ok ? (message || 'Saved game data was copied. You can play on the new site.') : (message || 'The copy did not finish. Your data on this site is unchanged.'));
+    }
+    window.addEventListener('message', function (event) {
+      if (event.origin !== origin) return;
+      var data = event.data || {};
+      if (data.type === 'udlr-migrate-ready') {
+        event.source.postMessage(payload, origin);
+      }
+      if (data.type === 'udlr-migrate-result') finish(!!data.ok, data.message);
+    });
+    iframe.addEventListener('load', function () {
+      setTimeout(function () { try { iframe.contentWindow.postMessage({ type: 'udlr-migrate-ping' }, origin); } catch (e) {} }, 50);
+    });
+    document.body.appendChild(iframe);
+    setTimeout(function () {
+      if (done) return;
+      // Fragment fallback if the iframe cannot talk (some browsers block it).
+      try {
+        var json = btoa(unescape(encodeURIComponent(JSON.stringify({ keys: payload.keys, cookies: payload.cookies })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        say('Opening the new site to finish copying your saved data…');
+        location.href = target + '#' + json;
+      } catch (e) { finish(false, 'The copy could not start.'); }
+    }, 4000);
+  })();
+  </script>
+</body>
+</html>
