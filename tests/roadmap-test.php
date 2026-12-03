@@ -88,6 +88,7 @@ check($r['status'] === 201 && $r['ok'] === true, 'POST creates an item (201)');
 $item = $r['item'] ?? [];
 $firstId = (int) ($item['id'] ?? 0);
 check($firstId === 1 && $item['area'] === 'SEO' && $item['status'] === 'waiting_ryan' && $item['priority'] === 'high' && $item['target'] === '2026-12-15', 'fields are normalized (area case, status label)');
+check($item['ready'] === false && $item['discuss_first'] === false && $item['files'] === [], 'a new API item is not ready, not discuss first, and has no files');
 check($item['created_by'] === 'Assistant (API)' && $item['updated_by'] === 'Assistant (API)', 'API changes are made by the assistant');
 check(str_ends_with((string) $item['updated_at_et'], ' ET'), 'times are also returned in ET');
 check(($logged[0][0] ?? '') === 'roadmap-create' && str_contains($logged[0][1] ?? '', 'Run a Lighthouse audit'), 'create is written to the Activity log');
@@ -129,6 +130,17 @@ $r = $call('GET', ['status' => 'done'], null, $auth);
 check($r['count'] === 1 && $r['items'][0]['title'] === 'Old idea', 'status filter works');
 $r = $call('GET', ['area' => 'infrastructure'], null, $auth);
 check($r['count'] === 1, 'area filter ignores case');
+$r = $call('POST', [], ['title' => 'Talk through the footer first', 'area' => 'Site', 'status' => 'planned', 'notes' => 'The contact link and the privacy wording', 'discuss_first' => true], $auth);
+$talkId = (int) $r['item']['id'];
+check($r['status'] === 201 && $r['item']['discuss_first'] === true, 'POST can set discuss_first');
+$r = $call('GET', ['discuss_first' => '1'], null, $auth);
+check($r['count'] === 1 && $r['items'][0]['id'] === $talkId, 'discuss_first=1 lists only those items');
+$r = $call('GET', ['q' => 'privacy wording'], null, $auth);
+check($r['count'] === 1 && $r['items'][0]['id'] === $talkId, 'q finds words in the notes');
+$r = $call('GET', ['q' => 'privacy missingword'], null, $auth);
+check($r['count'] === 0, 'q requires every word to match');
+$r = $call('PATCH', ['id' => (string) $talkId], ['discuss_first' => false], $auth);
+check($r['status'] === 200 && $r['item']['discuss_first'] === false, 'PATCH can clear discuss_first');
 
 // Delete.
 $logged = [];
