@@ -16,6 +16,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
       </div>
       <nav aria-label="Footer">
         <p class="footer-label">Help</p>
+        <a href="/help">Help center</a>
         <a href="/privacy#client-accounts">Privacy</a>
         <a href="/accessibility">Accessibility</a>
         <a href="mailto:contact@tylilo.com">Contact</a>
@@ -45,6 +46,7 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 <?php if (TYLILO_OTRADIO_ENABLED): ?>
         <a href="/otradio/"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/otradio/'): ?> aria-current="page"<?php endif; ?>>OTRadio</a>
 <?php endif; ?>
+        <a href="/help"<?php if (str_starts_with((string) ($pageCanonical ?? ''), TYLILO_URL . '/help')): ?> aria-current="page"<?php endif; ?>>Help center</a>
         <a href="/accessibility"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/accessibility'): ?> aria-current="page"<?php endif; ?>>Accessibility</a>
         <a href="/privacy"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/privacy'): ?> aria-current="page"<?php endif; ?>>Privacy</a>
         <a href="/terms"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/terms'): ?> aria-current="page"<?php endif; ?>>Terms</a>
@@ -64,6 +66,9 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 <?php endif; ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/theme.js')) ?>" defer></script>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/form.js')) ?>" defer></script>
+<?php if (!empty($pageHelp)): ?>
+  <script src="<?= tylilo_e(tylilo_asset('/assets/js/help.js')) ?>" defer></script>
+<?php endif; ?>
 <?php if (!empty($pageInquiry)): ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/inquiry.js')) ?>" defer></script>
 <?php endif; ?>

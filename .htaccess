@@ -67,6 +67,13 @@ AddDefaultCharset UTF-8
   RewriteRule ^terms\.php$ /terms [R=301,L]
   RewriteRule ^terms/$ /terms [R=301,L]
   RewriteRule ^terms$ terms.php [L]
+  # Help center: /help and /help/<topic> are served by help.php.
+  RewriteCond %{THE_REQUEST} \s/+help\.php[\s?] [NC]
+  RewriteRule ^help\.php$ /help [R=301,L]
+  RewriteRule ^help/$ /help [R=301,L]
+  RewriteRule ^help$ help.php [L]
+  RewriteRule ^help/([a-z0-9-]{1,60})/$ /help/$1 [R=301,L]
+  RewriteRule ^help/([a-z0-9-]{1,60})$ help.php?category=$1 [L,QSA]
   RewriteCond %{THE_REQUEST} \s/+otradio/index\.php[\s?] [NC]
   RewriteRule ^otradio/index\.php$ /otradio/ [R=301,L]
   RewriteCond %{THE_REQUEST} \s/+arcade/index\.php[\s?] [NC]
@@ -92,11 +99,11 @@ AddDefaultCharset UTF-8
 ErrorDocument 404 /404.php
 
 # Preview only in effect: the files the client sign-in pages need are exempt
-# from the preview's Basic auth (the logo, icons, manifest, the privacy and
-# accessibility pages, and the 404 page). On tylilo.com nothing is protected,
+# from the preview's Basic auth (the logo, icons, manifest, the privacy,
+# accessibility and help pages, and the 404 page). On tylilo.com nothing is protected,
 # so this changes nothing there. /assets/ and /client/ have their own
 # .htaccess with the same rule.
-<FilesMatch "^(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png|privacy\.php|accessibility\.php|404\.php)$">
+<FilesMatch "^(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png|privacy\.php|accessibility\.php|help\.php|404\.php)$">
   Order allow,deny
   Allow from all
   Satisfy Any

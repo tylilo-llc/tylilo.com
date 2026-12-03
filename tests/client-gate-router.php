@@ -47,8 +47,9 @@ if (preg_match('#^/(includes|scripts|data|beta|tylilo-data|tests)(/|$)#', $uri) 
 }
 
 $exempt = preg_match('#^/(client|assets)(/|$)#', $uri) === 1
-    || preg_match('#/(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png|privacy\.php|accessibility\.php|404\.php)$#', $uri) === 1
-    || in_array($uri, ['/privacy', '/accessibility'], true);
+    || preg_match('#/(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png|privacy\.php|accessibility\.php|help\.php|404\.php)$#', $uri) === 1
+    || in_array($uri, ['/privacy', '/accessibility', '/help'], true)
+    || preg_match('#^/help/[a-z0-9-]+$#', $uri) === 1;
 $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
 $cookie = (string) ($_SERVER['HTTP_COOKIE'] ?? '');
 $gate = $auth === ''

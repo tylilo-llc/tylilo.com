@@ -109,6 +109,27 @@ if ($uri === '/') {
     exit;
 }
 
+if ($uri === '/help.php' || $uri === '/help/') {
+    header('Location: /help' . $querySuffix(), true, 301);
+    exit;
+}
+
+if ($uri === '/help') {
+    require __DIR__ . '/help.php';
+    exit;
+}
+
+if (preg_match('#^/help/([a-z0-9-]{1,60})/$#', $uri, $helpSlash) === 1) {
+    header('Location: /help/' . $helpSlash[1] . $querySuffix(), true, 301);
+    exit;
+}
+
+if (preg_match('#^/help/([a-z0-9-]{1,60})$#', $uri, $helpTopic) === 1) {
+    $_GET['category'] = $helpTopic[1];
+    require __DIR__ . '/help.php';
+    exit;
+}
+
 foreach (['/accessibility', '/inquiry', '/terms', '/privacy'] as $prettyPage) {
     if ($uri === $prettyPage . '/') {
         header('Location: ' . $prettyPage . $querySuffix(), true, 301);

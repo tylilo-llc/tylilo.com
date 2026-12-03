@@ -69,6 +69,7 @@ function tylilo_client_feedback_pages(): array
         '/privacy' => 'Privacy',
         '/terms' => 'Terms',
         '/accessibility' => 'Accessibility',
+        '/help' => 'Help center',
         '/client/' => 'Your client account pages',
     ];
 }
