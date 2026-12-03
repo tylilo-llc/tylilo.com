@@ -1,17 +1,128 @@
-/* Admin roadmap: Up Next drag-and-drop, Move up/down, and the Ready checkbox.
-   Every action also works without this script through plain form posts. */
+/* Admin roadmap: Up Next drag-and-drop, Move up/down, Ready checkbox,
+   live search, and file drop. Every action also works without this script
+   through plain form posts. */
 (function () {
   'use strict';
 
+  document.documentElement.classList.add('roadmap-js');
+
+  /* Search: filter visible rows by words in the title or notes. */
+  var search = document.getElementById('rf-q');
   var list = document.querySelector('.roadmap-rows');
   var live = document.getElementById('rm-row-live');
+  var searchLive = document.getElementById('rf-q-count');
+  var countLabel = document.getElementById('rf-q-visible');
+  var empty = document.getElementById('rm-empty');
+
+  function announceSearch(text) {
+    if (!searchLive) {
+      return;
+    }
+    searchLive.textContent = '';
+    window.setTimeout(function () {
+      searchLive.textContent = text;
+    }, 60);
+  }
+
+  function allRows() {
+    return list ? Array.prototype.slice.call(list.querySelectorAll('.roadmap-row')) : [];
+  }
+
+  function visibleRows() {
+    return allRows().filter(function (row) {
+      return !row.hidden;
+    });
+  }
+
+  function applySearch() {
+    if (!list || !search) {
+      return;
+    }
+    var raw = (search.value || '').trim();
+    var words = raw ? raw.toLowerCase().split(/\s+/).filter(Boolean) : [];
+    var rows = allRows();
+    var shown = 0;
+    rows.forEach(function (row) {
+      var hay = (row.getAttribute('data-search') || row.getAttribute('data-title') || '').toLowerCase();
+      var ok = words.every(function (word) {
+        return hay.indexOf(word) !== -1;
+      });
+      row.hidden = !ok;
+      if (ok) {
+        shown += 1;
+      }
+    });
+    if (empty) {
+      empty.hidden = shown !== 0 || rows.length === 0;
+    }
+    list.hidden = shown === 0 && rows.length > 0;
+    var total = rows.length;
+    var countText;
+    var announce;
+    if (raw === '') {
+      countText = String(shown);
+      announce = shown + (shown === 1 ? ' item.' : ' items.');
+    } else {
+      countText = shown + ' of ' + total + ' match';
+      announce = shown === 0
+        ? 'No items match “' + raw + '”.'
+        : shown + (shown === 1 ? ' item matches “' : ' items match “') + raw + '”.';
+    }
+    if (countLabel) {
+      countLabel.textContent = '(' + countText + ')';
+    }
+    announceSearch(announce);
+  }
+
+  if (search && list) {
+    search.addEventListener('input', applySearch);
+  }
+
+  /* File drop on the edit page. */
+  var drop = document.getElementById('rm-drop');
+  var fileInput = document.getElementById('rm-files');
+  var fileForm = document.querySelector('.roadmap-file-form');
+  if (drop && fileInput && fileForm) {
+    function highlight(on) {
+      drop.classList.toggle('is-over', !!on);
+    }
+    ['dragenter', 'dragover'].forEach(function (name) {
+      drop.addEventListener(name, function (event) {
+        event.preventDefault();
+        highlight(true);
+      });
+    });
+    ['dragleave', 'dragend'].forEach(function (name) {
+      drop.addEventListener(name, function () {
+        highlight(false);
+      });
+    });
+    drop.addEventListener('drop', function (event) {
+      event.preventDefault();
+      highlight(false);
+      var files = event.dataTransfer && event.dataTransfer.files;
+      if (!files || !files.length) {
+        return;
+      }
+      try {
+        var transfer = new DataTransfer();
+        Array.prototype.forEach.call(fileInput.files, function (f) { transfer.items.add(f); });
+        Array.prototype.forEach.call(files, function (f) { transfer.items.add(f); });
+        fileInput.files = transfer.files;
+      } catch (err) {
+        fileInput.files = files;
+      }
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
   if (!list) {
     return;
   }
+
   var reorderable = list.getAttribute('data-reorder') === '1';
-  var csrfInput = list.querySelector('input[name="csrf"]');
+  var csrfInput = list.querySelector('input[name="csrf"]') || document.querySelector('input[name="csrf"]');
   var csrf = csrfInput ? csrfInput.value : '';
-  document.documentElement.classList.add('roadmap-js');
 
   function showError(text) {
     var box = document.querySelector('.roadmap-live');
@@ -35,10 +146,6 @@
     window.setTimeout(function () {
       live.textContent = text;
     }, 60);
-  }
-
-  function rows() {
-    return Array.prototype.slice.call(list.querySelectorAll('.roadmap-row'));
   }
 
   function titleOf(row) {
@@ -72,11 +179,11 @@
   }
 
   function saveOrder(row, done) {
-    var ids = rows().map(function (r) { return r.getAttribute('data-id'); });
-    var position = rows().indexOf(row) + 1;
+    var ids = visibleRows().map(function (r) { return r.getAttribute('data-id'); });
+    var position = visibleRows().indexOf(row) + 1;
     list.setAttribute('aria-busy', 'true');
     post({ action: 'reorder', ids: ids }).then(function (data) {
-      rows().forEach(function (r) {
+      allRows().forEach(function (r) {
         var rank = data.ranks ? data.ranks[r.getAttribute('data-id')] : null;
         var label = r.querySelector('.roadmap-rank');
         if (rank && label) {
@@ -126,7 +233,9 @@
     var row = form.closest('.roadmap-row');
     var dir = form.getAttribute('data-dir');
     var button = form.querySelector('button');
-    var sibling = dir === 'up' ? row.previousElementSibling : row.nextElementSibling;
+    var shown = visibleRows();
+    var at = shown.indexOf(row);
+    var sibling = dir === 'up' ? shown[at - 1] : shown[at + 1];
     if (!sibling) {
       announce(titleOf(row) + (dir === 'up' ? ' is already first.' : ' is already last.'));
       return;
@@ -161,7 +270,7 @@
       announce('Move canceled.');
       return;
     }
-    if (rows().indexOf(state.row) !== state.start) {
+    if (visibleRows().indexOf(state.row) !== state.start) {
       saveOrder(state.row);
     }
   }
@@ -180,7 +289,7 @@
     }
     var row = handle.closest('.roadmap-row');
     event.preventDefault();
-    drag = { row: row, start: rows().indexOf(row), next: row.nextElementSibling, pointer: event.pointerId };
+    drag = { row: row, start: visibleRows().indexOf(row), next: row.nextElementSibling, pointer: event.pointerId };
     try { handle.setPointerCapture(event.pointerId); } catch (e) { /* older browsers */ }
     row.classList.add('is-dragging');
     list.classList.add('is-sorting');
@@ -193,7 +302,7 @@
     }
     event.preventDefault();
     var y = event.clientY;
-    var others = rows().filter(function (r) { return r !== drag.row; });
+    var others = visibleRows().filter(function (r) { return r !== drag.row; });
     var before = null;
     for (var i = 0; i < others.length; i++) {
       var box = others[i].getBoundingClientRect();
@@ -206,8 +315,13 @@
       if (drag.row.nextElementSibling !== before) {
         list.insertBefore(drag.row, before);
       }
-    } else if (list.lastElementChild !== drag.row) {
-      list.appendChild(drag.row);
+    } else if (visibleRows()[visibleRows().length - 1] !== drag.row) {
+      var last = others[others.length - 1];
+      if (last && last.nextElementSibling) {
+        list.insertBefore(drag.row, last.nextElementSibling);
+      } else {
+        list.appendChild(drag.row);
+      }
     }
   });
 

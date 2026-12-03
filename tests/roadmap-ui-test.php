@@ -115,6 +115,7 @@ check(str_contains($page, '<h1 class="tagline">Roadmap</h1>') && substr_count($p
 check(str_contains($page, 'href="/admin/roadmap.php" aria-current="page"'), 'Roadmap is the current menu item');
 check(str_contains($page, 'Add the starter items'), 'an empty production roadmap offers the starter import to the owner');
 check(str_contains($page, '<label for="rf-view">View</label>') && str_contains($page, '<label for="rf-status">Status</label>') && str_contains($page, '<label for="rf-area">Area</label>') && str_contains($page, '<label for="rf-sort">Sort by</label>'), 'filters have visible labels');
+check(str_contains($page, '<label for="rf-q">Search</label>') && str_contains($page, 'id="rf-q" name="q" type="search"') && str_contains($page, 'id="rf-q-count" role="status" aria-live="polite"'), 'search is labelled and announces the result count');
 check(str_contains($page, 'id="rm-areas"'), 'the owner can edit the area list');
 $csrf = csrf_from($page);
 
@@ -159,7 +160,22 @@ check($status === 303 && $new['title'] === 'Write case studies <b>' && $new['own
 [, $newEdit] = http('GET', '/admin/roadmap.php?id=' . $new['id'], $ryan);
 check(str_contains($page, 'Write case studies &lt;b&gt;') && !str_contains($page, '<img src=x') && !str_contains($newEdit, '<img src=x') && str_contains($newEdit, '&lt;img src=x'), 'titles and notes are escaped');
 $ranks = array_map(static fn (array $i): int => $i['rank'], tylilo_roadmap_with()['items']);
-check($new['rank'] === max($ranks) && $new['ready'] === false, 'a new item goes to the bottom of Up Next and is not ready');
+check($new['rank'] === max($ranks) && $new['ready'] === false && $new['discuss_first'] === false, 'a new item goes to the bottom of Up Next and is not ready or discuss first');
+[, $addPage] = http('GET', '/admin/roadmap.php?new=1', $ryan);
+check(str_contains($addPage, 'name="filter_ready"') && !preg_match('/<input type="hidden" name="ready"/', $addPage), 'the add form keeps list filters in filter_ fields so they do not collide with Ready');
+check(str_contains($addPage, 'name="discuss_first" value="1" aria-describedby="rm-discuss-hint"') && str_contains($addPage, 'After you add the item you can attach files for review'), 'the add form has Discuss first and explains when files can be attached');
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => '0', 'title' => 'Leave ready unticked', 'area' => 'Site', 'status' => 'idea', 'priority' => 'low', 'target' => '', 'owner' => '', 'notes' => 'hidden filter should not tick ready', 'view' => 'active', 'status_keep' => '', 'ready' => '', 'filter_ready' => '1']);
+$left = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['title'] === 'Leave ready unticked'))[0];
+check($status === 303 && $left['ready'] === false, 'saving a new item without ticking Ready does not mark it ready, even when a ready filter field is posted');
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'save', 'id' => '0', 'title' => 'Discuss this plan', 'area' => 'Site', 'status' => 'idea', 'priority' => 'low', 'target' => '', 'owner' => '', 'notes' => 'needs a talk first', 'discuss_first' => '1']);
+$discussed = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['title'] === 'Discuss this plan'))[0];
+check($status === 303 && $discussed['discuss_first'] === true && $discussed['ready'] === false, 'ticking Discuss first stores the flag without marking the item ready');
+[, $listPage] = http('GET', '/admin/roadmap.php?q=talk+first', $ryan);
+check(str_contains($listPage, 'Discuss this plan') && preg_match('/id="rm-row-' . (int) $discussed['id'] . '" data-id="' . (int) $discussed['id'] . '" data-title="Discuss this plan" data-search="[^"]*needs a talk first[^"]*"(?! hidden)/', $listPage) === 1, 'search finds words in the notes and shows the match');
+check(preg_match('/id="rm-row-' . (int) $left['id'] . '"[^>]* hidden/', $listPage) === 1, 'non-matching search rows stay in the page and are hidden');
+check(str_contains($listPage, 'item matches “talk first”') || str_contains($listPage, 'items match “talk first”'), 'the search result count is announced');
+[, $listPage] = http('GET', '/admin/roadmap.php', $ryan);
+check(str_contains($listPage, 'class="roadmap-discuss-badge">Discuss first</span>') && str_contains($listPage, 'is-discuss'), 'a discuss-first item shows the badge');
 
 // Edit, conflict, status, archive, delete.
 $newId = (int) $new['id'];
@@ -222,7 +238,7 @@ $target = $reversed[0];
 $json = json_decode($body, true);
 check($status === 200 && ($json['ready'] ?? null) === true && $rankOf()[$target]['ready'] === true, 'the row checkbox marks an item ready to do next');
 [, $page] = http('GET', '/admin/roadmap.php', $sam);
-check(substr_count($page, 'class="roadmap-ready-badge">') === 1 && str_contains($page, 'class="roadmap-row is-ready" id="rm-row-' . $target . '"'), 'a ready item shows the Ready badge');
+check(substr_count($page, 'class="roadmap-ready-badge">') === 1 && preg_match('/class="roadmap-row is-ready(?: is-discuss)?" id="rm-row-' . preg_quote((string) $target, '/') . '"/', $page) === 1, 'a ready item shows the Ready badge');
 [, $readyPage] = http('GET', '/admin/roadmap.php?view=all&ready=1', $sam);
 check(substr_count($readyPage, '<li class="roadmap-row') === 1, 'the ready filter lists only ready items');
 [$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'ready', 'id' => (string) $target]);
@@ -233,6 +249,7 @@ check($status === 303 && $rankOf()[$target]['ready'] === true && $rankOf()[$targ
 [, $editPage] = http('GET', '/admin/roadmap.php?id=' . $target, $ryan);
 check(str_contains($editPage, 'name="ready" value="1" aria-describedby="rm-ready-hint" checked') || preg_match('/name="ready"[^>]*checked/', $editPage) === 1, 'the edit form shows the ready checkbox ticked');
 check(str_contains($editPage, 'Up Next position:'), 'the edit form shows the Up Next position');
+check(str_contains($editPage, 'id="roadmap-files-title">Files for review') && str_contains($editPage, 'id="rm-files" name="files[]" type="file"') && str_contains($editPage, 'for="rm-files">Attach files</label>'), 'the edit form has a labelled place to attach files');
 
 $lee = login('lee');
 [$status] = http('GET', '/admin/roadmap.php', $lee);

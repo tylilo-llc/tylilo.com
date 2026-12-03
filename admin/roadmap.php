@@ -21,7 +21,14 @@ $priorities = tylilo_roadmap_priorities();
  */
 function tylilo_roadmap_page_filters(array $source, array $areas): array
 {
-    $str = static fn (string $key): string => is_string($source[$key] ?? null) ? trim($source[$key]) : '';
+    $str = static function (string $key) use ($source): string {
+        $prefixed = $source['filter_' . $key] ?? null;
+        if (is_string($prefixed)) {
+            return trim($prefixed);
+        }
+
+        return is_string($source[$key] ?? null) ? trim($source[$key]) : '';
+    };
     $view = $str('view');
     $status = $str('status');
     $sort = $str('sort');
@@ -38,6 +45,7 @@ function tylilo_roadmap_page_filters(array $source, array $areas): array
         'area' => $area,
         'sort' => isset(tylilo_roadmap_sorts()[$sort]) ? $sort : 'rank',
         'ready' => $str('ready') === '1' ? '1' : '',
+        'q' => tylilo_roadmap_clean_query($str('q')),
     ];
 }
 
@@ -65,7 +73,7 @@ function tylilo_roadmap_json(int $status, array $body): void
 function tylilo_roadmap_page_url(array $filters, array $extra = []): string
 {
     $query = [];
-    $defaults = ['view' => 'active', 'status' => '', 'area' => '', 'sort' => 'rank', 'ready' => ''];
+    $defaults = ['view' => 'active', 'status' => '', 'area' => '', 'sort' => 'rank', 'ready' => '', 'q' => ''];
     foreach ($defaults as $key => $default) {
         $value = (string) ($filters[$key] ?? $default);
         if ($value !== $default) {
@@ -166,7 +174,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'target' => tylilo_admin_field('target'),
                 'owner' => tylilo_admin_field('owner'),
             ];
-            $input['ready'] = isset($_POST['ready']);
+            $input['ready'] = (is_string($_POST['ready'] ?? null) ? $_POST['ready'] : '') === '1';
+            $input['discuss_first'] = (is_string($_POST['discuss_first'] ?? null) ? $_POST['discuss_first'] : '') === '1';
             if ($id > 0) {
                 $input['archived'] = isset($_POST['archived']);
                 [$item, $errors, $before] = tylilo_roadmap_update($id, $input, $myName, (int) tylilo_admin_field('updated_at'));
@@ -247,6 +256,56 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 header('Location: ' . tylilo_roadmap_page_url($postFilters) . '#rm-row-' . $id, true, 303);
                 exit;
             }
+        } elseif ($action === 'upload') {
+            if (tylilo_feedback_post_too_large()) {
+                $errors['files'] = 'Each file must be ' . tylilo_feedback_size_label(tylilo_feedback_max_bytes()) . ' or smaller.';
+            } else {
+                $uploads = tylilo_feedback_normalize_uploads($_FILES['files'] ?? $_FILES['file'] ?? []);
+                [$item, $errors] = tylilo_roadmap_attach_files($id, $uploads, $myName);
+                if ($item !== null) {
+                    $log('roadmap-edit', '#' . $item['id'] . ' ' . $item['title'] . ': attached file(s)');
+                    if (tylilo_roadmap_wants_json()) {
+                        tylilo_roadmap_json(200, [
+                            'ok' => true,
+                            'id' => $id,
+                            'title' => $item['title'],
+                            'files' => array_map('tylilo_roadmap_api_file', $item['files']),
+                        ]);
+                    }
+                    $n = count($uploads);
+                    tylilo_roadmap_flash($n === 1 ? 'Attached a file to “' . $item['title'] . '”.' : 'Attached ' . $n . ' files to “' . $item['title'] . '”.');
+                    header('Location: ' . tylilo_roadmap_page_url($postFilters, ['id' => (string) $id]), true, 303);
+                    exit;
+                }
+            }
+            if (tylilo_roadmap_wants_json()) {
+                tylilo_roadmap_json(isset($errors['id']) ? 404 : 422, ['ok' => false, 'error' => $errors['files'] ?? $errors['id'] ?? 'The files were not saved.']);
+            }
+            $formId = $id;
+        } elseif ($action === 'remove_file') {
+            $fileKey = tylilo_admin_field('file_id');
+            if ($fileKey === '') {
+                $fileKey = tylilo_admin_field('file');
+            }
+            [$item, $errors] = tylilo_roadmap_remove_file($id, $fileKey, $myName);
+            if ($item !== null) {
+                $log('roadmap-edit', '#' . $item['id'] . ' ' . $item['title'] . ': removed a file');
+                if (tylilo_roadmap_wants_json()) {
+                    tylilo_roadmap_json(200, [
+                        'ok' => true,
+                        'id' => $id,
+                        'title' => $item['title'],
+                        'files' => array_map('tylilo_roadmap_api_file', $item['files']),
+                    ]);
+                }
+                tylilo_roadmap_flash('Removed a file from “' . $item['title'] . '”.');
+                header('Location: ' . tylilo_roadmap_page_url($postFilters, ['id' => (string) $id]), true, 303);
+                exit;
+            }
+            if (tylilo_roadmap_wants_json()) {
+                tylilo_roadmap_json(isset($errors['id']) ? 404 : 422, ['ok' => false, 'error' => $errors['files'] ?? $errors['id'] ?? 'That file was not removed.']);
+            }
+            $formId = $id;
         } elseif ($action === 'status' || $action === 'archive') {
             $input = $action === 'status'
                 ? ['status' => tylilo_admin_field('status')]
@@ -343,8 +402,8 @@ $showForm = $formValues !== null || isset($_GET['new']) || ($editId > 0 && isset
 $editing = $editId > 0 ? ($byId[$editId] ?? null) : null;
 $filterFields = static function (array $filters): string {
     $html = '';
-    foreach (['view', 'status', 'area', 'sort', 'ready'] as $key) {
-        $html .= tylilo_roadmap_hidden($key, (string) $filters[$key]);
+    foreach (['view', 'status', 'area', 'sort', 'ready', 'q'] as $key) {
+        $html .= tylilo_roadmap_hidden('filter_' . $key, (string) ($filters[$key] ?? ''));
     }
 
     return $html;
@@ -441,6 +500,9 @@ if ($showForm) {
     $readyChecked = $formValues !== null ? !empty($formValues['ready']) : !empty($editing['ready'] ?? false);
     $html .= '<div class="roadmap-ready-field"><label><input type="checkbox" name="ready" value="1" aria-describedby="rm-ready-hint"' . ($readyChecked ? ' checked' : '') . '> Ready to do next</label>';
     $html .= '<p class="roadmap-hint muted" id="rm-ready-hint">Tick this when the assistant may do this item with the next update. The Up Next order alone does not mean it is ready.</p></div>';
+    $discussChecked = $formValues !== null ? !empty($formValues['discuss_first']) : !empty($editing['discuss_first'] ?? false);
+    $html .= '<div class="roadmap-ready-field"><label><input type="checkbox" name="discuss_first" value="1" aria-describedby="rm-discuss-hint"' . ($discussChecked ? ' checked' : '') . '> Discuss first</label>';
+    $html .= '<p class="roadmap-hint muted" id="rm-discuss-hint">Tick this when the assistant should first look across the existing site for where this fits, what it could break, and whether it suits the site’s goals, then talk it through with Ryan before building.</p></div>';
     if (!$isEdit && $fromFeedback !== null && (int) $fromFeedback['resolved'] !== 1) {
         $doneChecked = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') ? ($_POST['feedback_done'] ?? '') === '1' : true;
         $html .= '<div class="roadmap-ready-field"><label><input type="checkbox" name="feedback_done" value="1" aria-describedby="rm-fbdone-hint"' . ($doneChecked ? ' checked' : '') . '> Also mark this feedback done</label>';
@@ -450,6 +512,9 @@ if ($showForm) {
         $html .= '<p class="roadmap-position">Up Next position: <strong>#' . (int) $editing['rank'] . '</strong> of ' . count($data['items']) . '. Change it by dragging or with Move up and Move down on the roadmap list.</p>';
         $archived = $formValues !== null ? !empty($formValues['archived']) : !empty($editing['archived']);
         $html .= '<label><input type="checkbox" name="archived" value="1"' . ($archived ? ' checked' : '') . '> Archived (hidden from the active and done views)</label>';
+    }
+    if (!$isEdit) {
+        $html .= '<p class="muted">After you add the item you can attach files for review.</p>';
     }
     $html .= '<button class="btn send" type="submit">' . ($isEdit ? 'Save changes' : 'Add item') . '</button>';
     $html .= '</form>';
@@ -466,6 +531,41 @@ if ($showForm) {
             }
             $html .= '</ol></section>';
         }
+        $files = tylilo_roadmap_normalize_files($editing['files'] ?? []);
+        $html .= '<section class="card roadmap-files" aria-labelledby="roadmap-files-title"><h2 id="roadmap-files-title">Files for review</h2>';
+        $html .= '<p class="muted" id="rm-files-hint">Drop files here, or choose them, to attach them to this item. Up to ' . tylilo_roadmap_files_max() . ' files, ' . tylilo_e(tylilo_feedback_size_label(tylilo_feedback_max_bytes())) . ' each. Pictures, short videos, PDFs, text, logs, or JSON. Only people with roadmap access can see them.</p>';
+        $html .= '<ul class="roadmap-file-list"' . ($files === [] ? ' hidden' : '') . '>';
+        foreach ($files as $file) {
+            $href = '/admin/roadmap-file.php?id=' . (int) $editing['id'] . '&file=' . rawurlencode($file['stored']);
+            $label = $file['name'];
+            if ($file['size'] > 0) {
+                $label .= ' (' . tylilo_feedback_size_label($file['size']) . ')';
+            }
+            $html .= '<li data-file-id="' . tylilo_e($file['id']) . '">';
+            $html .= '<a href="' . tylilo_e($href) . '">' . tylilo_e($label) . '</a>';
+            if ($file['uploaded_by'] !== '' || $file['uploaded_at'] > 0) {
+                $html .= '<span class="muted"> · ' . tylilo_e(trim(($file['uploaded_by'] !== '' ? $file['uploaded_by'] . ', ' : '') . ($file['uploaded_at'] > 0 ? tylilo_roadmap_et((int) $file['uploaded_at']) : ''))) . '</span>';
+            }
+            $html .= '<form method="post" action="/admin/roadmap.php" class="roadmap-file-remove">' . tylilo_roadmap_hidden('csrf', $csrf) . tylilo_roadmap_hidden('action', 'remove_file') . tylilo_roadmap_hidden('id', (string) (int) $editing['id']) . tylilo_roadmap_hidden('file_id', $file['id']) . $filterFields($filters);
+            $html .= '<button type="submit">Remove<span class="visually-hidden"> ' . tylilo_e($file['name']) . '</span></button></form></li>';
+        }
+        $html .= '</ul>';
+        if (isset($errors['files'])) {
+            $html .= '<p class="field-error" id="files-error" role="alert">' . tylilo_e($errors['files']) . '</p>';
+        }
+        $room = tylilo_roadmap_files_max() - count($files);
+        if ($room > 0) {
+            $html .= '<form method="post" action="/admin/roadmap.php" class="roadmap-file-form" enctype="multipart/form-data">' . tylilo_roadmap_hidden('csrf', $csrf) . tylilo_roadmap_hidden('action', 'upload') . tylilo_roadmap_hidden('id', (string) (int) $editing['id']) . $filterFields($filters);
+            $html .= '<div class="roadmap-drop" id="rm-drop">';
+            $html .= '<label for="rm-files">Attach files</label>';
+            $html .= '<input id="rm-files" name="files[]" type="file" multiple accept="' . tylilo_e(tylilo_feedback_accept_attr()) . '" aria-describedby="rm-files-hint">';
+            $html .= '<p class="roadmap-drop-hint muted">Drop files onto this box, or use the file picker.</p>';
+            $html .= '</div>';
+            $html .= '<button class="btn send" type="submit">Upload</button></form>';
+        } else {
+            $html .= '<p class="muted">This item already has ' . tylilo_roadmap_files_max() . ' files, the most it can hold. Remove one to attach another.</p>';
+        }
+        $html .= '</section>';
         $html .= '<section class="card roadmap-delete" aria-labelledby="roadmap-delete-title"><h2 id="roadmap-delete-title">Delete item</h2>';
         $html .= '<p>Deleting removes the item for everyone. To keep it for the record, archive it instead.</p>';
         $html .= '<form method="post" action="/admin/roadmap.php">' . tylilo_roadmap_hidden('csrf', $csrf) . tylilo_roadmap_hidden('action', 'delete') . tylilo_roadmap_hidden('id', (string) (int) $editing['id']) . $filterFields($filters);
@@ -476,6 +576,7 @@ if ($showForm) {
         }
         $html .= '<button type="submit" class="roadmap-danger">Delete item</button></form></section>';
     }
+    $html .= '<script src="' . tylilo_e(tylilo_asset('/assets/js/roadmap.js')) . '" defer></script>';
     tylilo_admin_layout($isEdit ? 'Edit roadmap item' : 'New roadmap item', $html);
     exit;
 }
@@ -523,36 +624,56 @@ foreach ($data['areas'] as $area) {
 $html .= '<div><label for="rf-area">Area</label>' . tylilo_roadmap_select('rf-area', 'area', $areaFilter, $filters['area']) . '</div>';
 $html .= '<div><label for="rf-sort">Sort by</label>' . tylilo_roadmap_select('rf-sort', 'sort', tylilo_roadmap_sorts(), $filters['sort']) . '</div>';
 $html .= '<div class="roadmap-filter-ready"><label><input type="checkbox" name="ready" value="1"' . ($filters['ready'] === '1' ? ' checked' : '') . '> Only ready to do next</label></div>';
+$html .= '<div class="roadmap-filter-search"><label for="rf-q">Search</label><input id="rf-q" name="q" type="search" value="' . tylilo_e($filters['q']) . '" maxlength="' . TYLILO_ROADMAP_SEARCH_MAX . '" autocomplete="off" spellcheck="false" aria-describedby="rf-q-count" placeholder="Title or notes"></div>';
 $html .= '<div class="roadmap-filter-actions"><button type="submit">Apply</button>';
-if ($filters !== ['view' => 'active', 'status' => '', 'area' => '', 'sort' => 'rank', 'ready' => '']) {
+$filterDefaults = ['view' => 'active', 'status' => '', 'area' => '', 'sort' => 'rank', 'ready' => '', 'q' => ''];
+if ($filters !== $filterDefaults) {
     $html .= '<a href="/admin/roadmap.php">Reset</a>';
 }
 $html .= '</div></form></section>';
 
-// Items: compact rows in the chosen order.
-$items = tylilo_roadmap_filter($data['items'], $filters);
+// Items: compact rows in the chosen order. Search hides misses but keeps
+// them in the page so the live filter can restore them without a reload.
+$baseFilters = $filters;
+$baseFilters['q'] = '';
+$viewItems = tylilo_roadmap_filter($data['items'], $baseFilters);
+$items = $filters['q'] === '' ? $viewItems : tylilo_roadmap_filter($data['items'], $filters);
 $viewLabel = tylilo_roadmap_views()[$filters['view']];
 $reorderable = $filters['sort'] === 'rank' && count($items) > 1;
+$matchCount = count($items);
+$viewCount = count($viewItems);
 $html .= '<section class="roadmap-list" aria-labelledby="roadmap-list-title">';
-$html .= '<h2 id="roadmap-list-title" class="roadmap-list-title">' . tylilo_e($viewLabel) . ' items <span class="muted">(' . count($items) . ')</span></h2>';
+$countText = $filters['q'] === ''
+    ? (string) $matchCount
+    : $matchCount . ' of ' . $viewCount . ' match';
+$html .= '<h2 id="roadmap-list-title" class="roadmap-list-title">' . tylilo_e($viewLabel) . ' items <span class="muted" id="rf-q-visible">(' . tylilo_e($countText) . ')</span></h2>';
 if ($reorderable) {
     $html .= '<p class="roadmap-list-help muted" id="rm-reorder-help">Drag a row by its handle, or use Move up and Move down, to set the Up Next order. Order alone does not mean an item is ready: tick <strong>Ready</strong> when the assistant may do it with the next update.</p>';
 } elseif (count($items) > 1) {
     $html .= '<p class="roadmap-list-help muted">To change the Up Next order, sort by Up Next order.</p>';
 }
 $html .= '<p class="visually-hidden" id="rm-row-live" role="status" aria-live="polite"></p>';
-if ($items === []) {
-    $html .= '<div class="card"><p>No items match. Change the filters above or add an item.</p></div>';
+$searchAnnounce = $filters['q'] === ''
+    ? $viewCount . ' ' . ($viewCount === 1 ? 'item' : 'items') . '.'
+    : ($matchCount === 0
+        ? 'No items match “' . $filters['q'] . '”.'
+        : $matchCount . ' ' . ($matchCount === 1 ? 'item matches' : 'items match') . ' “' . $filters['q'] . '”.');
+$html .= '<p class="visually-hidden" id="rf-q-count" role="status" aria-live="polite">' . tylilo_e($searchAnnounce) . '</p>';
+if ($viewItems === []) {
+    $html .= '<div class="card" id="rm-empty"><p>No items match. Change the filters above or add an item.</p></div>';
 } else {
-    $html .= '<ol class="roadmap-rows card"' . ($reorderable ? ' data-reorder="1" aria-describedby="rm-reorder-help"' : '') . '>';
+    $html .= '<div class="card" id="rm-empty"' . ($matchCount > 0 ? ' hidden' : '') . '><p>No items match that search. Try different words, or reset the search.</p></div>';
+    $html .= '<ol class="roadmap-rows card"' . ($matchCount === 0 ? ' hidden' : '') . ($reorderable ? ' data-reorder="1" aria-describedby="rm-reorder-help"' : '') . '>';
     $handleSvg = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></g></svg>';
     $upSvg = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 3l5 6H3z" fill="currentColor"/></svg>';
     $downSvg = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 13l5-6H3z" fill="currentColor"/></svg>';
-    foreach ($items as $item) {
+    foreach ($viewItems as $item) {
         $id = (int) $item['id'];
         $title = (string) $item['title'];
+        $matches = $filters['q'] === '' || tylilo_roadmap_matches_query($item, $filters['q']);
         $editUrl = tylilo_roadmap_page_url($filters, ['id' => (string) $id]);
-        $html .= '<li class="roadmap-row' . ($item['ready'] ? ' is-ready' : '') . '" id="rm-row-' . $id . '" data-id="' . $id . '" data-title="' . tylilo_e($title) . '">';
+        $searchText = (string) $item['title'] . "\n" . (string) $item['notes'];
+        $html .= '<li class="roadmap-row' . ($item['ready'] ? ' is-ready' : '') . ($item['discuss_first'] ? ' is-discuss' : '') . '" id="rm-row-' . $id . '" data-id="' . $id . '" data-title="' . tylilo_e($title) . '" data-search="' . tylilo_e($searchText) . '"' . ($matches ? '' : ' hidden') . '>';
         if ($reorderable) {
             $html .= '<span class="roadmap-handle" title="Drag to reorder" aria-hidden="true">' . $handleSvg . '</span>';
         }
@@ -560,6 +681,7 @@ if ($items === []) {
         $html .= '<div class="roadmap-row-main">';
         $html .= '<a class="roadmap-row-title" href="' . tylilo_e($editUrl) . '">' . tylilo_e($title) . '</a>';
         $html .= '<span class="roadmap-ready-badge"' . ($item['ready'] ? '' : ' hidden') . '><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6.2 11.6L2.6 8l1.2-1.2 2.4 2.4 6-6L13.4 4.4z" fill="currentColor"/></svg> Ready</span>';
+        $html .= '<span class="roadmap-discuss-badge"' . ($item['discuss_first'] ? '' : ' hidden') . '>Discuss first</span>';
         $html .= '<span class="roadmap-row-meta">';
         $html .= '<span class="roadmap-pill roadmap-pill-' . tylilo_e($item['status']) . '">' . tylilo_e($statuses[$item['status']]) . '</span>';
         if ($item['archived']) {
