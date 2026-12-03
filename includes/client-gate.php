@@ -54,7 +54,7 @@ function tylilo_client_gate_types(): array
 
 function tylilo_client_gate_php_allowed(string $rel): bool
 {
-    if (in_array($rel, ['/index.php', '/inquiry.php', '/contact.php', '/privacy.php', '/terms.php', '/accessibility.php', '/404.php', '/otradio/index.php'], true)) {
+    if (in_array($rel, ['/index.php', '/inquiry.php', '/contact.php', '/privacy.php', '/terms.php', '/accessibility.php', '/help.php', '/404.php', '/otradio/index.php'], true)) {
         return true;
     }
 
@@ -107,6 +107,23 @@ function tylilo_client_gate_route(string $requestUri, string $root, string $quer
         if ($uri === '/' . $page) {
             return ['type' => 'php', 'file' => $root . '/' . $page . '.php'];
         }
+    }
+    // Help center: /help and /help/<topic> (help.php reads the topic from ?category=).
+    if ($uri === '/help.php') {
+        return ['type' => 'redirect', 'location' => '/help' . $qs];
+    }
+    if ($uri === '/help/') {
+        return ['type' => 'redirect', 'location' => '/help' . $qs];
+    }
+    if ($uri === '/help') {
+        return ['type' => 'php', 'file' => $root . '/help.php'];
+    }
+    if (preg_match('#\A/help/([a-z0-9-]{1,60})/?\z#', $uri, $helpTopic) === 1) {
+        if (str_ends_with($uri, '/')) {
+            return ['type' => 'redirect', 'location' => '/help/' . $helpTopic[1] . $qs];
+        }
+
+        return ['type' => 'php', 'file' => $root . '/help.php', 'get' => ['category' => $helpTopic[1]]];
     }
     if ($uri === '/') {
         return ['type' => 'php', 'file' => $root . '/index.php'];

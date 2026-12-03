@@ -199,3 +199,24 @@ Run this before asking Ryan to merge:
 ## Type scale (Nov 30, 2026)
 
 Ryan: "the font sizes on the site seem big to me. Can we do something closer to this while providing accessability compliance?" (Capital One help center contact page) and "Yes the footer does feel big". Rules: rem only (body is `1rem`, no px font sizes), body 16px / line-height 1.6, intro text 17px, hero h1 `clamp(2rem, 1.5rem + 2vw, 2.75rem)`, section h2 `clamp(1.5rem, 1.25rem + 1vw, 1.875rem)`, nothing below 0.875rem except all-caps labels and badges at 0.8125rem. Fluid sizes always mix rem with vw so browser zoom still scales them. Footer: 14px regular-weight underlined links, 32px-tall targets, 13px labels.
+
+## Help center
+
+The help center is public, at `/help` (topics, live search) and `/help/<topic>` (one page per topic, one section per article). It explains the client-facing side of the site: sign-in, the account home, Messages, contact, inquiries, Feedback, privacy and accessibility, and troubleshooting. Admin-only features are left out, and so are the Arcade and UDLR (clients have no Arcade access, and UDLR is moving to its own site). Ryan (roadmap #66): "Online searchable help documents that are well categorized and indexed. They provide all information as to what's available on the client facing side of the site. The help documentation needs to be updated with each 10 updates during Preview and with each update when the site is live."
+
+- **Content** is `includes/help-content.php`: topics with a `slug`, `summary`, and `description` (the meta description), each with articles (`id`, `title`, `summary`, `keywords`, hand-written `body`). Write plain language for clients, with no prices, no PR numbers or file names, "Tylilo, LLC" with the comma, and never the word "faceless". `tests/help-test.php` checks these rules, that every link resolves, and that the sitemap lists every topic.
+- **Search** runs the same ranking on the server (`includes/help.php`, used when JavaScript is off and for `/help?q=`) and in `assets/js/help.js` (live results). Change one and change the other. A search results page is `noindex`.
+- **Adding or renaming a topic:** add it to `help-content.php`, add its URL to `sitemap.xml`, and keep the 404 behavior for unknown slugs. `/help` and the topic pages are exempt from the preview Basic auth (like Privacy) so the client sign-in page can link to them, and the signed-in client gate serves them.
+- **Styles** are `assets/css/help.css`, loaded only on help pages. It uses the `html.signal` variables, so light and dark and the type scale carry over.
+
+### Refreshing the help docs (the rule)
+
+An **update** is a PR merged into `preview` that changes the site: its code, copy, design, or behavior. Do not count a PR that only changes tests, docs, CI, or the help refresh itself.
+
+- **During preview:** refresh the help docs once 10 updates have merged since the last refresh. Do it in its own PR, with the changes below.
+- **Once the site is live:** refresh the docs with every update that changes what a client can see or use, in that same PR. At launch, change the threshold below to 1.
+- **How to follow it:** run `scripts/help-refresh-check.sh`. It reads the two lines below, lists the PRs merged into `preview` after the marker, and says when a refresh is due. Any worker who merges a PR should run it afterwards and start a refresh when it says one is due.
+- **A refresh** means: read the client-facing code and `includes/client-changelog.php` for what changed since the marker, edit `includes/help-content.php` to match (add, reword, or remove articles), update `TYLILO_HELP_REVIEWED` in that file, add the new URLs to `sitemap.xml`, add a line to `includes/client-changelog.php`, run `php tests/help-test.php`, and change the marker below to the number of the refresh PR (add the number in a follow-up commit once the PR is open).
+
+Help refresh threshold: 10 updates
+Help docs last refreshed: PR #0

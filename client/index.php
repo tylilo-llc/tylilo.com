@@ -53,6 +53,7 @@ if ($current !== null) {
             'Leave comments on any page with “Comment on this page” at the top. ' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')), 'Open feedback'];
     }
     $tiles[] = ['account', '/client/account.php', 'Your details', 'See the details we hold, change your password, and manage update emails.', 'Open your details'];
+    $tiles[] = ['help', '/help', 'Help center', 'Search answers about signing in, messages, feedback, inquiries, privacy, and more.', 'Open the help center'];
     if (tylilo_is_preview()) {
         $tiles[] = ['site', '/', 'Browse the preview site', 'Try the new site while you are signed in. Nothing you do there affects the live site.', 'Browse the preview site'];
     }
@@ -98,5 +99,6 @@ $html .= '<button class="btn send" type="submit">Sign in</button>';
 $html .= '</form>';
 $html .= '<p class="client-help"><a href="/client/forgot.php">Forgot your password?</a></p>';
 $html .= '<p class="muted client-help">New client? Use the invite link Tylilo, LLC emailed you to set up your account.</p>';
+$html .= '<p class="client-help">Need a hand? <a href="/help/signing-in">Help with signing in</a>.</p>';
 $html .= '</div>';
 tylilo_client_layout('Client sign in', $html);

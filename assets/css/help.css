@@ -1,0 +1,230 @@
+/* Help center (/help). Loaded only on help pages, on top of styles.css. Signal style. */
+html.signal .help-hero { padding: 56px 0 48px; }
+
+html.signal .help-hero h1,
+html.signal .help-cat h1 {
+  margin: 0 0 16px;
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+html.signal .help-cat h1 { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem); }
+
+html.signal .help-hero .lede-quiet,
+html.signal .help-cat .lede-quiet { margin-bottom: 28px; }
+
+/* Search */
+.help-search { max-width: 40rem; margin: 0 0 8px; }
+
+.help-search label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.help-search-row { display: flex; gap: 8px; align-items: stretch; }
+
+html.signal .help-search input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--field-bg);
+  border: 2px solid var(--field-border);
+  border-radius: 4px;
+}
+
+html.signal .help-search input[type="search"]:focus-visible,
+html.signal .help-card a:focus-visible,
+html.signal .help-toc a:focus-visible,
+html.signal .help-results a:focus-visible,
+html.signal .help-popular a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+html.signal .help-search .btn { flex: 0 0 auto; margin: 0; }
+
+.help-search-hint { margin: 8px 0 0; font-size: 0.875rem; color: var(--muted); }
+
+/* Results */
+.help-results-wrap { margin-top: 32px; max-width: 44rem; }
+
+.help-results-wrap[hidden] { display: none; }
+
+html.signal .help-results-title { margin: 0 0 8px; font-size: 1.25rem; }
+
+.help-status { margin: 0 0 16px; color: var(--muted); font-size: 0.9375rem; }
+
+.help-results { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+
+.help-results li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+
+.help-results p { margin: 0; }
+
+html.signal .help-results p + p { margin-top: 4px; }
+
+.help-result-title { font-size: 1.0625rem; font-weight: 600; }
+
+.help-result-meta { color: var(--muted); font-size: 0.875rem; }
+
+html.signal .band p.help-none { margin-top: 16px; }
+
+/* Topic cards */
+.help-grid {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.help-card {
+  position: relative;
+  padding: 20px;
+  background: var(--page-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+html.signal .help-card h3 { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
+
+html.signal .band .help-card h3 a:not(.btn) { text-decoration: none; }
+
+html.signal .band .help-card h3 a:not(.btn):hover { text-decoration: underline; }
+
+/* Whole card is the click target; the link text stays the accessible name. */
+.help-card h3 a::after { content: ""; position: absolute; inset: 0; }
+
+html.signal .help-card:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+html.signal .help-card h3 a:focus-visible { outline: 0; }
+
+html.signal .band .help-card p { margin: 0 0 8px; color: var(--muted); font-size: 0.9375rem; }
+
+html.signal .band .help-card p.help-count { margin: 12px 0 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+
+/* Popular + contact */
+.help-split { display: grid; gap: 32px; }
+
+.help-popular { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+
+.help-popular li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.help-popular a { min-height: 24px; }
+
+.help-contact {
+  padding: 24px;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  align-self: start;
+}
+
+html.signal .help-contact h2 { font-size: 1.25rem; margin-bottom: 8px; }
+
+html.signal .band-soft .help-card { background: var(--page-bg); }
+
+/* Topic page */
+.help-crumbs { margin: 0 0 16px; font-size: 0.875rem; }
+
+.help-crumbs ol { display: flex; flex-wrap: wrap; gap: 4px 8px; list-style: none; margin: 0; padding: 0; }
+
+.help-crumbs li + li::before { content: "/"; margin-right: 8px; color: var(--muted); }
+
+.help-layout { display: grid; gap: 32px; margin-top: 40px; }
+
+.help-side { display: grid; gap: 24px; align-content: start; }
+
+html.signal .band .help-toc h2 {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--kicker);
+}
+
+.help-toc ul { list-style: none; margin: 0; padding: 0; }
+
+.help-toc li { margin: 0; }
+
+html.signal .band .help-toc a:not(.btn) {
+  display: block;
+  padding: 5px 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+html.signal .band .help-toc a:not(.btn):hover { text-decoration: underline; }
+
+html.signal .band .help-toc a[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+
+.help-articles { min-width: 0; max-width: 44rem; }
+
+.help-article { padding: 0 0 32px; margin: 0 0 32px; border-bottom: 1px solid var(--line); }
+
+.help-article:last-of-type { border-bottom: 0; }
+
+html.signal .help-article h2 { font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem); margin: 0 0 12px; }
+
+html.signal .help-article p,
+html.signal .help-article li { max-width: 44rem; line-height: 1.6; }
+
+html.signal .help-article p { margin: 0 0 12px; }
+
+html.signal .help-article ul,
+html.signal .help-article ol { margin: 0 0 12px; padding-left: 1.4em; }
+
+html.signal .help-article li { margin: 0 0 6px; }
+
+.help-article kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+html.signal .help-article:target h2 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+
+html.signal .band p.help-reviewed { margin: 0; color: var(--muted); font-size: 0.875rem; }
+
+@media (min-width: 720px) {
+  html.signal .help-hero { padding: 72px 0 56px; }
+  .help-split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 48px; }
+}
+
+@media (min-width: 900px) {
+  .help-layout { grid-template-columns: 15rem minmax(0, 1fr); gap: 56px; }
+  .help-side { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; }
+}
+
+@media (max-width: 420px) {
+  .help-search-row { flex-direction: column; }
+  html.signal .help-search .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
