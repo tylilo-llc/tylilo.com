@@ -253,6 +253,8 @@ function tylilo_tools_clean_attachment(mixed $row): ?array
         'doc_id' => $docId,
         'name' => tylilo_tools_clean_text($row['name'] ?? '', TYLILO_TOOLS_NAME_MAX),
         'url' => tylilo_tools_doc_url($docId),
+        // false: attached from a pasted link that Google could not confirm for this connection.
+        'verified' => ($row['verified'] ?? true) !== false,
         'attached_at' => max(0, (int) ($row['attached_at'] ?? 0)),
     ];
 }
@@ -260,6 +262,29 @@ function tylilo_tools_clean_attachment(mixed $row): ?array
 function tylilo_tools_doc_id_ok(string $id): bool
 {
     return preg_match('/^[A-Za-z0-9_-]{10,200}$/', $id) === 1;
+}
+
+/**
+ * The Doc id in a pasted Google Docs link, or '' when it is not one. Only
+ * docs.google.com/document/d/<id> links count (a /u/0/ account prefix is fine);
+ * Sheets, Slides, Drive folders and other sites are refused. Only the id is
+ * kept; the link the site shows is rebuilt from it.
+ */
+function tylilo_tools_doc_id_from_link(string $input): string
+{
+    $input = trim($input);
+    if ($input === '' || strlen($input) > 2048 || preg_match('/[\x00-\x20<>"\\\\]/', $input) === 1) {
+        return '';
+    }
+    $parts = parse_url($input);
+    if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || strtolower((string) ($parts['host'] ?? '')) !== 'docs.google.com' || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+        return '';
+    }
+    if (preg_match('#^(?:/u/[0-9]{1,2})?/document/d/([A-Za-z0-9_-]{10,200})(?:/[A-Za-z0-9_-]*)?/?$#', (string) ($parts['path'] ?? ''), $m) !== 1) {
+        return '';
+    }
+
+    return $m[1];
 }
 
 /** The only link the site ever shows for a Doc: built from the id, never taken from input. */
@@ -475,14 +500,14 @@ function tylilo_tools_remove_connection(string $scope, string $connectionId): ?a
 /**
  * @return array{ok: bool, error: string, attachment: array<string, mixed>|null}
  */
-function tylilo_tools_attach_doc(string $scope, string $connectionId, string $docId, string $name): array
+function tylilo_tools_attach_doc(string $scope, string $connectionId, string $docId, string $name, bool $verified = true): array
 {
     if (!tylilo_tools_doc_id_ok($docId)) {
         return ['ok' => false, 'error' => 'That Doc was not recognised.', 'attachment' => null];
     }
     $error = '';
     $attachment = null;
-    tylilo_tools_with(static function (array $data) use ($scope, $connectionId, $docId, $name, &$error, &$attachment): array {
+    tylilo_tools_with(static function (array $data) use ($scope, $connectionId, $docId, $name, $verified, &$error, &$attachment): array {
         $owns = false;
         foreach ($data['connections'] as $row) {
             if ($row['scope'] === $scope && $row['id'] === $connectionId) {
@@ -512,7 +537,7 @@ function tylilo_tools_attach_doc(string $scope, string $connectionId, string $do
         }
         $attachment = [
             'id' => bin2hex(random_bytes(8)), 'scope' => $scope, 'connection_id' => $connectionId, 'doc_id' => $docId,
-            'name' => tylilo_tools_clean_text($name, TYLILO_TOOLS_NAME_MAX), 'url' => tylilo_tools_doc_url($docId), 'attached_at' => time(),
+            'name' => tylilo_tools_clean_text($name, TYLILO_TOOLS_NAME_MAX), 'url' => tylilo_tools_doc_url($docId), 'verified' => $verified, 'attached_at' => time(),
         ];
         $data['attachments'][] = $attachment;
 

@@ -82,6 +82,15 @@
   }
   pick.hidden = false;
 
+  var other = document.getElementById('tools-other');
+  var HINT = ' If Google’s window says it can’t access your account, your browser is blocking the cookies it needs. Close it and use “Other ways to attach a Doc” below; they work without cookies.';
+
+  function showOther() {
+    if (other) {
+      other.open = true;
+    }
+  }
+
   function say(text) {
     if (status) {
       status.textContent = text;
@@ -101,7 +110,8 @@
     script.async = true;
     script.onload = ready;
     script.onerror = function () {
-      say('Google’s Doc picker could not load. Check your connection and try again.');
+      say('Google’s Doc picker could not load. Check your connection, or use “Other ways to attach a Doc” below.');
+      showOther();
       pick.disabled = false;
     };
     document.head.appendChild(script);
@@ -125,6 +135,7 @@
     }).then(function (result) {
       if (!result.ok || !result.data || !result.data.ok) {
         say((result.data && result.data.error) || 'The Doc picker is not available right now.');
+        showOther();
         pick.disabled = false;
         return;
       }
@@ -145,17 +156,19 @@
               form.elements.doc_id.value = data.docs[0].id;
               form.submit();
             } else if (data.action === g.Action.CANCEL) {
-              say('');
+              say(HINT.trim());
               pick.disabled = false;
               pick.focus();
             }
           })
           .build();
         picker.setVisible(true);
-        say('');
+        say(HINT.trim());
+        showOther();
       });
     }).catch(function () {
-      say('The Doc picker is not available right now. Try again in a moment.');
+      say('The Doc picker is not available right now. Try again in a moment, or use “Other ways to attach a Doc” below.');
+      showOther();
       pick.disabled = false;
     });
   });

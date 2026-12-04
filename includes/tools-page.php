@@ -58,6 +58,8 @@ function tylilo_tools_notices(): array
         'failed' => ['kind' => 'error', 'text' => 'Google did not complete the connection. Nothing was saved. Try again in a moment.'],
         'no_files' => ['kind' => 'error', 'text' => 'Google Docs needs permission to open the Docs you choose, and that was not allowed. Nothing was saved. Try again and leave that permission ticked.'],
         'attached' => ['kind' => 'success', 'text' => 'The Doc is attached.'],
+        'created' => ['kind' => 'success', 'text' => 'A new Google Doc was created in your Drive and attached.'],
+        'linked' => ['kind' => 'success', 'text' => 'The link is attached. Google does not let this site look inside that Doc, so the title is the one you typed.'],
         'detached' => ['kind' => 'success', 'text' => 'The Doc was removed from here. It is not changed in Google.'],
         'disconnected' => ['kind' => 'success', 'text' => 'Google Docs is disconnected, and access was given back at Google. Nothing is connected now.'],
         'disconnected_local' => ['kind' => 'success', 'text' => 'Google Docs is disconnected here, but Google could not be reached to end its access. You can remove it yourself at myaccount.google.com/permissions.'],
@@ -125,6 +127,48 @@ function tylilo_tools_page(array $ctx): void
                     if ($res['ok']) {
                         $log('tools-attach', 'Attached a Google Doc');
                         tylilo_tools_redirect($path, ['done' => 'attached']);
+                    }
+                    $errorText = $res['error'];
+                }
+            }
+        } elseif ($action === 'create_doc') {
+            if ($conn === null || $conn['status'] !== 'ok') {
+                $errorText = $conn === null ? 'Connect Google Docs first.' : 'Google access ended. Reconnect Google Docs, then try again.';
+            } else {
+                $made = tylilo_tools_google_create_doc($conn, tylilo_tools_post('doc_title'));
+                if (!$made['ok']) {
+                    $errorText = $made['error'];
+                } else {
+                    $res = tylilo_tools_attach_doc($scope, (string) $conn['id'], $made['id'], $made['name']);
+                    if ($res['ok']) {
+                        $log('tools-create', 'Created and attached a Google Doc');
+                        tylilo_tools_redirect($path, ['done' => 'created']);
+                    }
+                    $errorText = $res['error'];
+                }
+            }
+        } elseif ($action === 'attach_link') {
+            if ($conn === null) {
+                $errorText = 'Connect Google Docs first.';
+            } else {
+                $docId = tylilo_tools_doc_id_from_link(tylilo_tools_post('doc_link'));
+                if ($docId === '') {
+                    $errorText = 'That is not a link to a Google Doc. Copy the address of a Doc from your browser, it starts with https://docs.google.com/document/d/.';
+                } else {
+                    $check = tylilo_tools_google_check_doc($conn, $docId);
+                    if ($check['ok']) {
+                        $res = tylilo_tools_attach_doc($scope, (string) $conn['id'], $docId, $check['name']);
+                    } elseif ($check['code'] === 'not_shared') {
+                        // drive.file only lets this site look inside Docs picked or created through it.
+                        // A pasted link can still be kept as a link, labelled as unchecked.
+                        $title = tylilo_tools_clean_text(tylilo_tools_post('doc_title'), TYLILO_TOOLS_NAME_MAX);
+                        $res = tylilo_tools_attach_doc($scope, (string) $conn['id'], $docId, $title !== '' ? $title : 'Google Doc', false);
+                    } else {
+                        $res = ['ok' => false, 'error' => $check['error'], 'attachment' => null];
+                    }
+                    if ($res['ok']) {
+                        $log('tools-attach', $check['ok'] ? 'Attached a Google Doc from a link' : 'Attached a Google Doc link (not checked)');
+                        tylilo_tools_redirect($path, ['done' => $check['ok'] ? 'attached' : 'linked']);
                     }
                     $errorText = $res['error'];
                 }
@@ -215,12 +259,12 @@ function tylilo_tools_page(array $ctx): void
         $html .= '<a class="tools-edit" href="' . $e(tylilo_tools_url($path, ['disconnect' => 'google-docs'], '#tools-step')) . '">Disconnect<span class="visually-hidden"> Google Docs</span></a></div>';
         $html .= '<div class="tools-docs"><h4>Attached Docs</h4>';
         if ($docs === []) {
-            $html .= '<p class="tools-item-tool">No Docs attached yet.' . ($conn['status'] === 'ok' ? ' Choose a Doc to attach it here.' : '') . '</p>';
+            $html .= '<p class="tools-item-tool">No Docs attached yet.' . ($conn['status'] === 'ok' ? ' Choose a Doc, create one, or add a link.' : '') . '</p>';
         } else {
             $html .= '<ul class="tools-doclist">';
             foreach ($docs as $doc) {
                 $name = $doc['name'] !== '' ? $doc['name'] : 'Untitled document';
-                $html .= '<li class="tools-doc"><span class="tools-doc-name">' . $e($name) . '</span><span class="tools-item-actions">';
+                $html .= '<li class="tools-doc"><span class="tools-doc-name">' . $e($name) . (($doc['verified'] ?? true) ? '' : ' <span class="tools-unchecked">Link only, not checked by Google</span>') . '</span><span class="tools-item-actions">';
                 $html .= '<a class="tools-open" href="' . $e($doc['url']) . '" target="_blank" rel="noopener noreferrer">Open in Google Docs<span class="visually-hidden"> (' . $e($name) . ', opens in a new tab)</span></a>';
                 $html .= '<form method="post" action="' . $e($path) . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="detach"><input type="hidden" name="id" value="' . $e($doc['id']) . '"><button type="submit" class="tools-disconnect">Remove<span class="visually-hidden"> ' . $e($name) . '</span></button></form>';
                 $html .= '</span></li>';
@@ -228,8 +272,9 @@ function tylilo_tools_page(array $ctx): void
             $html .= '</ul>';
         }
         if ($conn['status'] === 'ok') {
+            $html .= tylilo_tools_other_ways($path, $csrf, $e);
             $html .= '<p class="tools-count" id="tools-pick-status" role="status" aria-live="polite"></p>';
-            $html .= '<noscript><p class="field-hint">Choosing a Doc needs JavaScript. Turn it on for this page to attach a Doc.</p></noscript>';
+            $html .= '<noscript><p class="field-hint">Google’s Doc picker needs JavaScript. Use “Other ways to attach a Doc” below instead.</p></noscript>';
             $html .= '<form method="post" action="' . $e($path) . '" id="tools-attach-form"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="attach"><input type="hidden" name="doc_id" value=""></form>';
         }
         $html .= '</div></li></ul>';
@@ -278,6 +323,29 @@ function tylilo_tools_page(array $ctx): void
     $html .= '<script src="' . $e(tylilo_asset('/assets/js/tools.js')) . '" defer></script>';
 
     ($ctx['layout'])('Tools', $html);
+}
+
+/**
+ * Ways to attach a Doc that need no third-party cookies. Google's picker runs
+ * in a Google frame, and a browser that blocks cross-site cookies (Safari by
+ * default) makes Google show "Can't access your Google Account". These are
+ * plain forms to this site, so they work in every browser, with or without
+ * JavaScript.
+ *
+ * @param callable(string): string $e
+ */
+function tylilo_tools_other_ways(string $path, string $csrf, callable $e): string
+{
+    $form = static fn (string $action): string => '<form class="tools-other-form" method="post" action="' . $e($path) . '"><input type="hidden" name="csrf" value="' . $csrf . '"><input type="hidden" name="action" value="' . $action . '">';
+    $h = '<details class="tools-other" id="tools-other"><summary>Other ways to attach a Doc</summary>';
+    $h .= '<p class="field-hint">Google’s Doc picker needs your browser to allow cookies from Google. Safari and some privacy settings block them, and Google then says it can’t access your account. These ways don’t need them.</p>';
+    $h .= $form('create_doc') . '<h5>Create a new Doc</h5><div class="tools-other-row"><div><label for="tools-new-title">Title (optional)</label><input id="tools-new-title" name="doc_title" type="text" maxlength="120" autocomplete="off"></div><button type="submit" class="btn send">Create and attach</button></div></form>';
+    $h .= $form('attach_link') . '<h5>Add a Doc by link</h5><div class="tools-other-row"><div><label for="tools-link">Link to the Doc</label><input id="tools-link" name="doc_link" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/document/d/…" aria-describedby="tools-link-hint" required></div></div>';
+    $h .= '<div class="tools-other-row"><div><label for="tools-link-title">Title (optional)</label><input id="tools-link-title" name="doc_title" type="text" maxlength="120" autocomplete="off"></div><button type="submit" class="btn send">Add link</button></div>';
+    $h .= '<p class="field-hint" id="tools-link-hint">Google only lets this site look inside Docs chosen in its picker or created here. Any other link is kept as a link, marked “not checked by Google”, with the title you type.</p></form>';
+    $h .= '</details>';
+
+    return $h;
 }
 
 /**

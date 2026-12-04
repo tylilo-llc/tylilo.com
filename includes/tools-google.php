@@ -124,7 +124,7 @@ function tylilo_tools_google_endpoints(): array
  * @param array<string, string> $form
  * @return array{status: int, json: array<string, mixed>}
  */
-function tylilo_tools_google_http(string $method, string $url, array $form = [], string $bearer = ''): array
+function tylilo_tools_google_http(string $method, string $url, array $form = [], string $bearer = '', ?array $jsonBody = null): array
 {
     $curl = curl_init($url);
     if ($curl === false) {
@@ -133,6 +133,9 @@ function tylilo_tools_google_http(string $method, string $url, array $form = [],
     $headers = ['Accept: application/json'];
     if ($bearer !== '') {
         $headers[] = 'Authorization: Bearer ' . $bearer;
+    }
+    if ($jsonBody !== null) {
+        $headers[] = 'Content-Type: application/json';
     }
     $testing = str_starts_with($url, 'http://');
     curl_setopt_array($curl, [
@@ -145,7 +148,7 @@ function tylilo_tools_google_http(string $method, string $url, array $form = [],
         CURLOPT_PROTOCOLS => $testing ? CURLPROTO_HTTP : CURLPROTO_HTTPS,
     ]);
     if ($method === 'POST') {
-        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($form, '', '&'));
+        curl_setopt($curl, CURLOPT_POSTFIELDS, $jsonBody !== null ? json_encode($jsonBody) : http_build_query($form, '', '&'));
     }
     $raw = curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
@@ -305,16 +308,19 @@ function tylilo_tools_google_access(array $conn): array
  * browser sent is trusted except the id.
  *
  * @param array<string, mixed> $conn
- * @return array{ok: bool, error: string, name: string}
+ * code: ok, bad_id, reauth, unreachable, not_shared (Google will not show it to
+ * this connection: it was not picked or created through this site), not_doc.
+ *
+ * @return array{ok: bool, error: string, name: string, code: string}
  */
 function tylilo_tools_google_check_doc(array $conn, string $docId): array
 {
     if (!tylilo_tools_doc_id_ok($docId)) {
-        return ['ok' => false, 'error' => 'That Doc was not recognised.', 'name' => ''];
+        return ['ok' => false, 'error' => 'That Doc was not recognised.', 'name' => '', 'code' => 'bad_id'];
     }
     $access = tylilo_tools_google_access($conn);
     if ($access['token'] === '') {
-        return ['ok' => false, 'error' => $access['error'] === 'reauth' ? 'Google access ended. Reconnect Google Docs, then try again.' : 'Google could not be reached. Try again in a moment.', 'name' => ''];
+        return ['ok' => false, 'error' => $access['error'] === 'reauth' ? 'Google access ended. Reconnect Google Docs, then try again.' : 'Google could not be reached. Try again in a moment.', 'name' => '', 'code' => $access['error'] === 'reauth' ? 'reauth' : 'unreachable'];
     }
     $url = tylilo_tools_google_endpoints()['drive'] . '/files/' . rawurlencode($docId) . '?' . http_build_query(['fields' => 'id,name,mimeType,trashed']);
     $res = tylilo_tools_google_http('GET', $url, [], $access['token']);
@@ -322,16 +328,50 @@ function tylilo_tools_google_check_doc(array $conn, string $docId): array
     if ($res['status'] === 401) {
         tylilo_tools_mark_reauth((string) $conn['scope'], (string) $conn['id']);
 
-        return ['ok' => false, 'error' => 'Google access ended. Reconnect Google Docs, then try again.', 'name' => ''];
+        return ['ok' => false, 'error' => 'Google access ended. Reconnect Google Docs, then try again.', 'name' => '', 'code' => 'reauth'];
     }
     if ($res['status'] !== 200 || ($j['id'] ?? '') !== $docId) {
-        return ['ok' => false, 'error' => 'Google does not show that Doc as shared with this connection. Choose it again with the Doc picker.', 'name' => ''];
+        return ['ok' => false, 'error' => 'Google does not show that Doc as shared with this connection. Choose it again with the Doc picker.', 'name' => '', 'code' => 'not_shared'];
     }
     if (($j['mimeType'] ?? '') !== 'application/vnd.google-apps.document' || !empty($j['trashed'])) {
-        return ['ok' => false, 'error' => 'That is not a Google Doc, or it is in the trash. Choose a Google Doc.', 'name' => ''];
+        return ['ok' => false, 'error' => 'That is not a Google Doc, or it is in the trash. Choose a Google Doc.', 'name' => '', 'code' => 'not_doc'];
     }
 
-    return ['ok' => true, 'error' => '', 'name' => is_string($j['name'] ?? null) ? $j['name'] : 'Untitled document'];
+    return ['ok' => true, 'error' => '', 'name' => is_string($j['name'] ?? null) ? $j['name'] : 'Untitled document', 'code' => 'ok'];
+}
+
+/**
+ * Create a new, empty Google Doc in the person's own Drive. drive.file lets
+ * this site open files it created, so this works where Google's picker cannot
+ * (a browser that blocks the cookies the picker needs).
+ *
+ * @param array<string, mixed> $conn
+ * @return array{ok: bool, error: string, id: string, name: string}
+ */
+function tylilo_tools_google_create_doc(array $conn, string $title): array
+{
+    $title = tylilo_tools_clean_text($title, TYLILO_TOOLS_NAME_MAX);
+    if ($title === '') {
+        $title = 'Untitled document';
+    }
+    $access = tylilo_tools_google_access($conn);
+    if ($access['token'] === '') {
+        return ['ok' => false, 'error' => $access['error'] === 'reauth' ? 'Google access ended. Reconnect Google Docs, then try again.' : 'Google could not be reached. Try again in a moment.', 'id' => '', 'name' => ''];
+    }
+    $url = tylilo_tools_google_endpoints()['drive'] . '/files?' . http_build_query(['fields' => 'id,name,mimeType']);
+    $res = tylilo_tools_google_http('POST', $url, [], $access['token'], ['name' => $title, 'mimeType' => 'application/vnd.google-apps.document']);
+    $j = $res['json'];
+    if ($res['status'] === 401) {
+        tylilo_tools_mark_reauth((string) $conn['scope'], (string) $conn['id']);
+
+        return ['ok' => false, 'error' => 'Google access ended. Reconnect Google Docs, then try again.', 'id' => '', 'name' => ''];
+    }
+    $id = is_string($j['id'] ?? null) ? $j['id'] : '';
+    if ($res['status'] !== 200 || !tylilo_tools_doc_id_ok($id) || ($j['mimeType'] ?? '') !== 'application/vnd.google-apps.document') {
+        return ['ok' => false, 'error' => 'Google could not create the Doc. Try again in a moment.', 'id' => '', 'name' => ''];
+    }
+
+    return ['ok' => true, 'error' => '', 'id' => $id, 'name' => is_string($j['name'] ?? null) ? $j['name'] : $title];
 }
 
 /**
