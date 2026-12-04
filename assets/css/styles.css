@@ -3589,6 +3589,7 @@ html.signal.admin .roadmap-file-remove button:hover { background: var(--chip-bg)
 .roadmap-drop-hint { margin: 8px 0 0; font-size: 0.875rem; }
 #rm-empty[hidden] { display: none; }
 .roadmap-rows[hidden] { display: none; }
+.roadmap-row[hidden] { display: none !important; }
 
 /* Roadmap: the preview shows the live list from tylilo.com. */
 .roadmap-live-source {
