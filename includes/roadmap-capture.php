@@ -138,6 +138,67 @@ function tylilo_roadmap_capture_notes(string $text, string $path, string $pageTi
     return $text . "\n\n" . $source;
 }
 
+function tylilo_roadmap_capture_section(string $raw): string
+{
+    require_once __DIR__ . '/roadmap.php';
+    $section = strtolower(str_replace([' ', '-'], '', tylilo_roadmap_clean_text($raw, 40)));
+    if ($section === 'pre_launch') {
+        $section = 'prelaunch';
+    }
+    $sections = tylilo_roadmap_sections();
+
+    return isset($sections[$section]) ? $section : 'preview';
+}
+
+function tylilo_roadmap_capture_flag(mixed $value): bool
+{
+    if (is_string($value)) {
+        $value = strtolower(trim($value));
+    }
+
+    return in_array($value, [true, 1, '1', 'true', 'yes', 'on'], true);
+}
+
+/**
+ * @param array<string, mixed> $input
+ * @return array{section: string, ready: bool, discuss_first: bool}
+ */
+function tylilo_roadmap_capture_options(array $input): array
+{
+    return [
+        'section' => tylilo_roadmap_capture_section((string) ($input['section'] ?? '')),
+        'ready' => tylilo_roadmap_capture_flag($input['ready'] ?? false),
+        'discuss_first' => tylilo_roadmap_capture_flag($input['discuss_first'] ?? false),
+    ];
+}
+
+/**
+ * Section radios and Up next / Up for discussion checkboxes, shared by the
+ * popup and the no-JavaScript form. Ready and Discuss first are independent,
+ * the same as on the roadmap page.
+ */
+function tylilo_roadmap_capture_options_html(string $section = 'preview', bool $ready = false, bool $discussFirst = false): string
+{
+    require_once __DIR__ . '/roadmap.php';
+    $section = tylilo_roadmap_capture_section($section);
+    $html = '<fieldset class="roadmap-capture-section">';
+    $html .= '<legend>Section</legend>';
+    $html .= '<div class="roadmap-capture-choices">';
+    foreach (tylilo_roadmap_sections() as $value => $label) {
+        $id = 'roadmap-capture-section-' . $value;
+        $html .= '<label for="' . tylilo_e($id) . '"><input type="radio" id="' . tylilo_e($id) . '" name="section" value="' . tylilo_e($value) . '"' . ($section === $value ? ' checked' : '') . '> ' . tylilo_e($label) . '</label>';
+    }
+    $html .= '</div></fieldset>';
+    $html .= '<fieldset class="roadmap-capture-flags">';
+    $html .= '<legend>Mark as</legend>';
+    $html .= '<div class="roadmap-capture-choices">';
+    $html .= '<label for="roadmap-capture-ready"><input type="checkbox" id="roadmap-capture-ready" name="ready" value="1"' . ($ready ? ' checked' : '') . '> Up next</label>';
+    $html .= '<label for="roadmap-capture-discuss"><input type="checkbox" id="roadmap-capture-discuss" name="discuss_first" value="1"' . ($discussFirst ? ' checked' : '') . '> Up for discussion</label>';
+    $html .= '</div></fieldset>';
+
+    return $html;
+}
+
 /**
  * @param array<string, mixed> $input
  * @return array{0: array<string, mixed>|null, 1: array<string, string>}
@@ -151,15 +212,16 @@ function tylilo_roadmap_capture_save(array $input, string $by): array
     }
     $path = tylilo_roadmap_capture_page_path((string) ($input['page_url'] ?? ''));
     $pageTitle = tylilo_roadmap_clean_text($input['page_title'] ?? '', 200);
+    $options = tylilo_roadmap_capture_options($input);
     $create = [
         'title' => tylilo_roadmap_capture_title($text),
         'notes' => tylilo_roadmap_capture_notes($text, $path, $pageTitle),
         'area' => 'Site',
         'status' => 'idea',
         'priority' => 'medium',
-        'section' => 'preview',
-        'ready' => false,
-        'discuss_first' => false,
+        'section' => $options['section'],
+        'ready' => $options['ready'],
+        'discuss_first' => $options['discuss_first'],
     ];
 
     return tylilo_roadmap_create($create, $by);
@@ -205,9 +267,10 @@ function tylilo_roadmap_capture_render(): void
     echo '<input type="hidden" name="page_title" value="' . tylilo_e($pageTitle) . '">';
     echo '<div class="roadmap-capture-field">';
     echo '<label for="roadmap-capture-text">Idea or fix</label>';
-    echo '<textarea id="roadmap-capture-text" name="text" rows="5" required maxlength="' . TYLILO_ROADMAP_NOTES_MAX . '" placeholder="What should change on this page?"></textarea>';
+    echo '<textarea id="roadmap-capture-text" name="text" rows="4" required maxlength="' . TYLILO_ROADMAP_NOTES_MAX . '" placeholder="What should change on this page?"></textarea>';
     echo '<p class="field-error" id="roadmap-capture-error" hidden></p>';
     echo '</div>';
+    echo tylilo_roadmap_capture_options_html();
     echo '<p class="roadmap-capture-page muted">This page: <span data-roadmap-capture-page>' . tylilo_e(($pageTitle !== '' ? $pageTitle . ' · ' : '') . $path) . '</span></p>';
     echo '<div class="roadmap-capture-actions"><button type="submit" class="btn send">Save to roadmap</button></div>';
     echo '</form>';

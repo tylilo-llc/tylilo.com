@@ -42,6 +42,11 @@ check(tylilo_roadmap_capture_page_path('https://evil.example/steal') === '/', 'a
 $notes = tylilo_roadmap_capture_notes('The footer covers Help.', '/inquiry', 'Start an inquiry — Tylilo, LLC');
 check(str_contains($notes, 'The footer covers Help.') && str_contains($notes, 'Page URL: /inquiry') && str_contains($notes, '](https://preview.tylilo.com/inquiry)'), 'notes tag the idea with the page URL and title');
 
+check(tylilo_roadmap_capture_section('') === 'preview' && tylilo_roadmap_capture_section('bogus') === 'preview', 'an empty or unknown section defaults to Preview');
+check(tylilo_roadmap_capture_section('Pre-Launch') === 'prelaunch' && tylilo_roadmap_capture_section('live') === 'live', 'Pre-Launch and Live section values are accepted');
+$defaults = tylilo_roadmap_capture_options([]);
+check($defaults['section'] === 'preview' && $defaults['ready'] === false && $defaults['discuss_first'] === false, 'capture options default to Preview with both marks off');
+
 $user = static fn (int $id, string $name, string $role, array $perms): array => [
     'id' => $id, 'username' => $name, 'password_hash' => 'x', 'role' => $role, 'disabled' => 0,
     'permissions' => $perms, 'totp_secret' => '', 'totp_enabled' => 0, 'recovery_hashes' => '[]',
@@ -162,6 +167,9 @@ check($status === 200 && has_widget($ownerHome), 'the owner sees the capture box
 check(str_contains($ownerHome, 'name="page_url" value="/"') && str_contains($ownerHome, 'name="page_title" value="Tylilo, LLC — Business consulting and software"'), 'the homepage capture is tagged with the page path and title');
 check(str_contains($ownerHome, 'aria-haspopup="dialog"') && str_contains($ownerHome, 'aria-labelledby="roadmap-capture-title"'), 'the capture box uses dialog semantics');
 
+check(str_contains($ownerHome, '<legend>Section</legend>') && str_contains($ownerHome, 'id="roadmap-capture-section-preview"') && str_contains($ownerHome, 'id="roadmap-capture-section-prelaunch"') && str_contains($ownerHome, 'id="roadmap-capture-section-live"') && str_contains($ownerHome, 'name="section" value="preview" checked'), 'the capture box offers Preview, Pre-Launch, and Live, with Preview selected');
+check(str_contains($ownerHome, '<legend>Mark as</legend>') && str_contains($ownerHome, 'id="roadmap-capture-ready"') && str_contains($ownerHome, '> Up next</label>') && str_contains($ownerHome, 'id="roadmap-capture-discuss"') && str_contains($ownerHome, '> Up for discussion</label>') && !str_contains($ownerHome, 'id="roadmap-capture-ready" checked') && !str_contains($ownerHome, 'id="roadmap-capture-discuss" checked'), 'Up next and Up for discussion are independent checkboxes and start off');
+
 [$status, $ownerInquiry] = http('GET', '/inquiry', $ryan);
 check($status === 200 && has_widget($ownerInquiry) && str_contains($ownerInquiry, 'name="page_url" value="/inquiry"'), 'the owner sees the capture box on a public inner page, tagged with that path');
 
@@ -190,6 +198,8 @@ $items = tylilo_roadmap_with()['items'];
 $item = $items[0] ?? [];
 check($status === 201 && is_array($payload) && !empty($payload['ok']) && (int) ($payload['id'] ?? 0) === (int) ($item['id'] ?? 0), 'the owner can save a new item from the capture endpoint');
 check(($item['title'] ?? '') === 'The footer covers the Help link on small screens.' && ($item['status'] ?? '') === 'idea' && ($item['area'] ?? '') === 'Site', 'the saved item uses a title from the text, area Site, and status Idea');
+
+check(($item['section'] ?? '') === 'preview' && empty($item['ready']) && empty($item['discuss_first']), 'a save without options uses Preview, with Ready and Discuss first off');
 check(str_contains((string) ($item['notes'] ?? ''), 'The footer covers the Help link on small screens.') && str_contains((string) ($item['notes'] ?? ''), 'Page URL: /inquiry') && str_contains((string) ($item['notes'] ?? ''), 'Start an inquiry — Tylilo, LLC'), 'the saved notes include the idea and the source page');
 check(!empty($payload['url']) && $payload['url'] === '/admin/roadmap.php?id=' . (int) $item['id'], 'the JSON reply includes a link to the new item');
 $activity = tylilo_admin_with(static fn (array $d): array => $d)['activity'];
@@ -197,7 +207,7 @@ $actions = array_map(static fn (array $row): string => $row['action'], $activity
 check(in_array('roadmap-create', $actions, true), 'saving from the capture box is recorded in the Activity log');
 
 [$status, $formPage] = http('GET', '/admin/roadmap-capture.php?page_url=/inquiry&page_title=Start+an+inquiry', $ryan);
-check($status === 200 && str_contains($formPage, '<label for="roadmap-capture-text">Idea or fix</label>'), 'without JavaScript the owner can open a labelled capture form');
+check($status === 200 && str_contains($formPage, '<label for="roadmap-capture-text">Idea or fix</label>') && str_contains($formPage, '<legend>Section</legend>') && str_contains($formPage, '> Up next</label>') && str_contains($formPage, '> Up for discussion</label>'), 'without JavaScript the owner can open a labelled capture form that includes section and marks');
 $formCsrf = csrf_from($formPage);
 [$status, , $redirect] = http('POST', '/admin/roadmap-capture.php', $ryan, [
     'csrf' => $formCsrf,
@@ -217,6 +227,51 @@ function tylilo_roadmap_item_by_title(string $title): array
     return [];
 }
 check($status === 303 && str_starts_with((string) ($redirect['location'] ?? ''), '/admin/roadmap.php?id=') && $second !== [], 'a no-JavaScript POST creates an item and redirects to it');
+
+
+[$status, $prelaunchBody] = http('POST', '/admin/roadmap-capture.php', $ryan, [
+    'csrf' => $csrf,
+    'text' => 'Ship client tools before launch.',
+    'page_url' => '/',
+    'page_title' => 'Home',
+    'section' => 'prelaunch',
+    'ready' => '1',
+], ['Accept: application/json']);
+$prelaunch = tylilo_roadmap_item_by_title('Ship client tools before launch.');
+check($status === 201 && ($prelaunch['section'] ?? '') === 'prelaunch' && !empty($prelaunch['ready']) && empty($prelaunch['discuss_first']), 'Up next in Pre-Launch ticks Ready and leaves Discuss first off');
+
+[$status, $discussBody] = http('POST', '/admin/roadmap-capture.php', $ryan, [
+    'csrf' => $csrf,
+    'text' => 'Talk through the footer first.',
+    'page_url' => '/',
+    'page_title' => 'Home',
+    'section' => 'preview',
+    'discuss_first' => '1',
+], ['Accept: application/json']);
+$discuss = tylilo_roadmap_item_by_title('Talk through the footer first.');
+check($status === 201 && ($discuss['section'] ?? '') === 'preview' && empty($discuss['ready']) && !empty($discuss['discuss_first']), 'Up for discussion ticks Discuss first and leaves Ready off');
+
+[$status, $bothBody] = http('POST', '/admin/roadmap-capture.php', $ryan, [
+    'csrf' => $csrf,
+    'text' => 'Schedule the live redirect and discuss the copy.',
+    'page_url' => '/',
+    'page_title' => 'Home',
+    'section' => 'live',
+    'ready' => '1',
+    'discuss_first' => '1',
+], ['Accept: application/json']);
+$both = tylilo_roadmap_item_by_title('Schedule the live redirect and discuss the copy.');
+check($status === 201 && ($both['section'] ?? '') === 'live' && !empty($both['ready']) && !empty($both['discuss_first']), 'Up next and Up for discussion can be set together, including on Live');
+
+[$status, $bogusBody] = http('POST', '/admin/roadmap-capture.php', $ryan, [
+    'csrf' => $csrf,
+    'text' => 'Ignore a bad section value.',
+    'page_url' => '/',
+    'page_title' => 'Home',
+    'section' => 'nope',
+], ['Accept: application/json']);
+$bogus = tylilo_roadmap_item_by_title('Ignore a bad section value.');
+check($status === 201 && ($bogus['section'] ?? '') === 'preview' && empty($bogus['ready']) && empty($bogus['discuss_first']), 'an unknown section is stored as Preview');
 
 $axeJs = '/tmp/axe.min.js';
 if (!is_file($axeJs) || filesize($axeJs) < 1000) {

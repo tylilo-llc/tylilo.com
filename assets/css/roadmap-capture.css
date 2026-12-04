@@ -51,7 +51,8 @@ html.has-chat-launcher .roadmap-capture-launcher {
 
 .roadmap-capture-dialog {
   width: min(26rem, calc(100vw - 2rem));
-  max-height: min(34rem, calc(100dvh - 2rem));
+  max-height: min(42rem, calc(100dvh - 1.25rem));
+  overflow: auto;
   margin: auto;
   padding: 0;
   border: 0;
@@ -131,7 +132,7 @@ html[data-theme="auto"] .roadmap-capture-dialog::backdrop {
 
 .roadmap-capture-field textarea {
   width: 100%;
-  min-height: 8rem;
+  min-height: 6.5rem;
   resize: vertical;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--field-border);
@@ -170,6 +171,44 @@ html[data-theme="auto"] .roadmap-capture-dialog::backdrop {
 .roadmap-capture .field-error {
   color: var(--danger);
   margin-top: 0.35rem;
+}
+
+
+.roadmap-capture-section,
+.roadmap-capture-flags {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.roadmap-capture-section legend,
+.roadmap-capture-flags legend {
+  font-weight: 800;
+  padding: 0;
+  margin-bottom: 0.2rem;
+}
+
+.roadmap-capture-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+}
+
+.roadmap-capture-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.roadmap-capture-choices input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--navy);
+  flex: 0 0 auto;
 }
 
 @media (max-width: 40rem) {
