@@ -247,7 +247,7 @@ function tylilo_help_categories(): array
             'slug' => 'contact',
             'title' => 'Contact us',
             'summary' => 'Every way to reach Tylilo, LLC, and which one to use.',
-            'description' => 'Ways to contact Tylilo, LLC: the footer Contact email link, the contact form on the home page, messages for clients, and the inquiry form.',
+            'description' => 'Ways to contact Tylilo, LLC: the contact form, messages for clients, and the inquiry form.',
             'articles' => [
                 [
                     'id' => 'ways-to-get-in-touch',
@@ -256,7 +256,7 @@ function tylilo_help_categories(): array
                     'keywords' => 'contact reach email form message chat inquiry feedback which',
                     'body' => '<ul>'
                         . '<li><strong>New to Tylilo, LLC and want consulting help?</strong> <a href="/inquiry">Start an inquiry</a>. It is the quickest way to begin.</li>'
-                        . '<li><strong>A general question?</strong> Use the <a href="/#contact">contact form on the home page</a>, or email <a href="mailto:contact@tylilo.com">contact@tylilo.com</a>.</li>'
+                        . '<li><strong>A general question?</strong> Use the <a href="/#contact">contact form</a>. The Contact link in the footer opens it.</li>'
                         . '<li><strong>Already a client?</strong> Use <a href="/help/messages">Messages</a>. Replies show in the panel and come by email.</li>'
                         . '<li><strong>Something about this site?</strong> Use <a href="/help/feedback">Feedback</a> while signed in.</li>'
                         . '</ul>',
@@ -264,9 +264,9 @@ function tylilo_help_categories(): array
                 [
                     'id' => 'footer-contact-link',
                     'title' => 'The Contact link in the footer',
-                    'summary' => 'Opens a new email to contact@tylilo.com.',
-                    'keywords' => 'footer contact email mailto link address contact@tylilo.com',
-                    'body' => '<p>The <strong>Contact</strong> link in the footer opens a new email addressed to <a href="mailto:contact@tylilo.com">contact@tylilo.com</a> in your email app. If nothing opens, because your device has no email app set up, write to that address from any email service.</p>',
+                    'summary' => 'Opens the contact form. Signed-in clients get Messages.',
+                    'keywords' => 'footer contact form link email message',
+                    'body' => '<p>The <strong>Contact</strong> link in the footer opens the <a href="/#contact">contact form</a> on the home page. Enter your name, email address, and a short message, and we reply by email. If you are signed in to a client account, the same link opens <a href="/help/messages">Messages</a> instead.</p>',
                 ],
                 [
                     'id' => 'contact-form',
@@ -486,7 +486,7 @@ function tylilo_help_categories(): array
                     'body' => '<ul>'
                         . '<li><strong>Messages:</strong> keep each one to 4,000 characters. If you are not signed in, finish the quick spam check and fill in your name and email address. If you are asked to wait, try again in a little while.</li>'
                         . '<li><strong>Feedback:</strong> attach no more than 5 files, of the kinds listed on the page and within the size limit shown there. Try fewer or smaller files.</li>'
-                        . '<li><strong>Anything:</strong> if it keeps failing, email <a href="mailto:contact@tylilo.com">contact@tylilo.com</a>.</li>'
+                        . '<li><strong>Anything:</strong> if it keeps failing, use the <a href="/#contact">contact form</a>, or <a href="/help/messages">Messages</a> if you are signed in.</li>'
                         . '</ul>',
                 ],
                 [
@@ -501,7 +501,7 @@ function tylilo_help_categories(): array
                     'title' => 'Still stuck?',
                     'summary' => 'Write to us and we will help.',
                     'keywords' => 'help support contact stuck question problem',
-                    'body' => '<p>Send us a note and we will help. Clients can use <a href="/help/messages">Messages</a>. Everyone can email <a href="mailto:contact@tylilo.com">contact@tylilo.com</a> or use the <a href="/#contact">contact form</a>.</p>',
+                    'body' => '<p>Send us a note and we will help. Clients can use <a href="/help/messages">Messages</a>. Everyone else can use the <a href="/#contact">contact form</a>.</p>',
                 ],
             ],
         ],
