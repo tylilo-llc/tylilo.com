@@ -84,6 +84,12 @@ if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client
       }
     })();
   </script>
+<?php if (!empty($pageNavStorage) && is_string($pageNavStorage)): ?>
+<?php
+    require_once __DIR__ . '/app-nav.php';
+    echo tylilo_app_nav_boot_script($cspNonce, $pageNavStorage);
+?>
+<?php endif; ?>
 <?php $tyliloCss = tylilo_inline_css('/assets/css/styles.css'); ?>
 <?php if ($tyliloCss !== ''): ?>
   <style nonce="<?= $nonce ?>"><?= $tyliloCss ?></style>

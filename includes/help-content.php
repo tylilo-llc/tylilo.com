@@ -69,7 +69,7 @@ function tylilo_help_categories(): array
                     'title' => 'A quick tour of the client area',
                     'summary' => 'The menu, the messages button, and the footer links.',
                     'keywords' => 'tour menu navigation account home whats new feedback your details sign out footer',
-                    'body' => '<p>Every page in your account has the same menu under the header:</p>'
+                    'body' => '<p>Every page in your account has the same menu. On a computer it sits in a sidebar you can collapse to icons. On a phone it is under the Menu button:</p>'
                         . '<ul>'
                         . '<li><strong>Account home</strong>: cards that link to each part of your account.</li>'
                         . '<li><strong>What’s new</strong>: recent changes. A small badge shows how many you have not seen yet.</li>'

@@ -168,10 +168,10 @@ check($status === 403, 'nor can they start a sign-in');
 $ryan = login('ryan');
 [$status, $page, $headers] = http('GET', '/admin/tools.php', $ryan);
 check($status === 200 && str_contains($headers['x-robots-tag'] ?? '', 'noindex') && str_contains($headers['cache-control'] ?? '', 'no-store'), 'the owner can open Tools, and it is noindex and not cached');
-check(substr_count($page, '<h1') === 1 && str_contains($page, '<h1 class="tagline">Tools</h1>'), 'one h1 names the page');
+check(substr_count($page, '<h1') === 1 && str_contains($page, '<h1 class="tagline admin-page-title">Tools</h1>'), 'one h1 names the page');
 check(str_contains($page, 'Nothing is connected yet.') && !str_contains($page, 'Connected as') && !str_contains($page, 'Attached Docs') && !str_contains($page, 'tools-pick'), 'it starts empty: nothing connected, no Docs');
 check(!str_contains($page, 'docs.google.com') && !str_contains($page, 'tools-attach-form'), 'nothing is pre-seeded: no Doc address anywhere on the page');
-check(preg_match('#<a href="/admin/tools.php"[^>]*>Tools</a>#', $page) !== 1, 'the menu has no Tools item until something is connected');
+check(preg_match('#href="/admin/tools.php"[^>]*>[\s\S]*?>Tools</span>#', $page) !== 1, 'the menu has no Tools item until something is connected');
 [, $home] = http('GET', '/admin/', $ryan);
 check(str_contains($home, 'No tools connected yet.') && str_contains($home, '>Connect a tool<'), 'the Home Site card is the way in, and says nothing is connected');
 check(str_contains($page, '<label for="tools-q">Search tools</label>') && str_contains($page, 'id="tools-q" name="q" type="search"') && str_contains($page, 'id="tools-count"') && str_contains($page, 'aria-live="polite"'), 'search is labelled and announces its result count');
@@ -229,7 +229,7 @@ check(!str_contains($json, 'RT-secret') && !str_contains($json, '"AT-') && !preg
 [, $conn] = http('GET', '/admin/tools.php?done=connected', $ryan);
 check(str_contains($conn, 'Google Docs is connected. Choose a Doc to attach.') && str_contains($conn, 'Connected as tester@example.com') && str_contains($conn, 'No Docs attached yet.') && str_contains($conn, 'id="tools-pick"') && str_contains($conn, '>Choose a Doc<'), 'the page shows the connection, and the next step: choose a Doc');
 check(str_contains($conn, '<span class="tools-state">Connected</span>') && !str_contains($conn, 'aria-label="Connect Google Docs"'), 'the directory marks Google Docs as connected');
-check(preg_match('#<a href="/admin/tools.php"[^>]*>Tools</a>#', $conn) === 1, 'Tools now shows in the menu');
+check(preg_match('#href="/admin/tools.php"[^>]*>[\s\S]*?>Tools</span>#', $conn) === 1, 'Tools now shows in the menu');
 check(preg_match('/<button type="button" class="tools-connect-btn" id="tools-pick" hidden/', $conn) === 1 && str_contains($conn, '<noscript>'), 'the picker button appears only with scripts on, and a note covers no-script');
 
 // 5. Attach.
@@ -368,7 +368,7 @@ $revokesBefore = count(array_filter(mock_log(), static fn (array $r): bool => $r
 $revokesAfter = count(array_filter(mock_log(), static fn (array $r): bool => $r['what'] === 'revoke'));
 check($status === 303 && str_contains($h['location'] ?? '', 'done=disconnected') && $revokesAfter === $revokesBefore + 1, 'disconnecting gives the grant back at Google');
 [, $empty] = http('GET', '/admin/tools.php?done=disconnected', $ryan);
-check(str_contains($empty, 'Nothing is connected yet.') && !str_contains($empty, 'Connected as') && !str_contains($empty, 'docs.google.com/document') && !str_contains($empty, 'Business plan') && preg_match('#<a href="/admin/tools.php"[^>]*>Tools</a>#', $empty) !== 1, 'afterwards the page is back to the empty start, with no menu item');
+check(str_contains($empty, 'Nothing is connected yet.') && !str_contains($empty, 'Connected as') && !str_contains($empty, 'docs.google.com/document') && !str_contains($empty, 'Business plan') && preg_match('#href="/admin/tools.php"[^>]*>[\s\S]*?>Tools</span>#', $empty) !== 1, 'afterwards the page is back to the empty start, with no menu item');
 check(tylilo_tools_count('admin:1') === 0 && tylilo_tools_attachments('admin:1') === [] && !str_contains((string) file_get_contents($dir . '/tools.json'), '"v1.'), 'the stored tokens and Docs are gone');
 
 // 10. And it can be repeated.

@@ -25,6 +25,18 @@ if (is_string($tyliloSink) && $tyliloSink !== '' && !defined('TYLILO_SMTP_TEST_S
 $root = dirname(__DIR__);
 $uri = rawurldecode((string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'));
 
+if ($uri === '/__axe.js') {
+    $axe = '/tmp/axe.min.js';
+    if (!is_file($axe)) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: application/javascript; charset=UTF-8');
+    header('Cache-Control: no-store');
+    readfile($axe);
+    exit;
+}
+
 if ($uri === '/__test_login') {
     require $root . '/includes/bootstrap.php';
     require $root . '/includes/admin.php';
@@ -54,7 +66,9 @@ $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
 $cookie = (string) ($_SERVER['HTTP_COOKIE'] ?? '');
 $gate = $auth === ''
     && preg_match('/(^|;\s*)tylilo_client=[A-Za-z0-9_-]{20,128}(;|$)/', $cookie) === 1
-    && preg_match('#^/client/#', $uri) !== 1;
+    && preg_match('#^/client/#', $uri) !== 1
+    && preg_match('#^/assets(/|$)#', $uri) !== 1
+    && preg_match('#/(favicon\.ico|site\.webmanifest|Tylilo-Logo-Small\.png)$#', $uri) !== 1;
 
 if ($gate) {
     $_SERVER['SCRIPT_FILENAME'] = $root . '/client/gate.php';

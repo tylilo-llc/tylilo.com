@@ -629,21 +629,23 @@ http('POST', '/client/updates.php', $client, ['csrf' => csrf_from($body, 'update
 check((int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_optout'] === 0, 'and back on');
 // Client area navigation.
 [$s, $body] = http('GET', '/client/', $client);
-check(str_contains($body, '<nav class="client-nav" aria-label="Client account">') && str_contains($body, '<a href="/client/" aria-current="page">Account home</a>'), 'the account home has the client nav with the current page marked');
-check(str_contains($body, 'href="/client/updates.php">What’s new</a>') && str_contains($body, 'href="/client/account.php">Your details</a>') && str_contains($body, 'action="/client/logout.php"') && str_contains($body, 'class="client-dash"'), 'the nav and dashboard link to each area, with sign out');
-check(strpos($body, 'class="skip-link" href="#main"') < strpos($body, '<nav class="client-nav"') && !str_contains($body, '/arcade'), 'the skip link comes before the nav, and there is no Arcade link');
+check(str_contains($body, 'class="client-nav ') && str_contains($body, 'aria-label="Client account"') && str_contains($body, 'href="/client/" aria-current="page"') && str_contains($body, '>Account home</span>'), 'the account home has the client nav with the current page marked');
+check(str_contains($body, 'id="client-menu-toggle"') && str_contains($body, 'data-app-nav-open') && str_contains($body, '> Menu</button>'), 'the client menu sits under a hamburger on small screens');
+check(str_contains($body, 'data-app-nav-collapse') && str_contains($body, 'tylilo-client-sidebar') && !str_contains($body, '/admin/') && !str_contains($body, 'Software') && !str_contains($body, 'Arcade'), 'the client sidebar can collapse and never shows admin, Software, or Arcade items');
+check(str_contains($body, 'href="/client/updates.php"') && str_contains($body, 'href="/client/account.php"') && str_contains($body, '>Your details</span>') && str_contains($body, '>What’s new</span>') && str_contains($body, 'action="/client/logout.php"') && str_contains($body, 'class="client-dash"'), 'the nav and dashboard link to each area, with sign out');
+check(strpos($body, 'class="skip-link" href="#main"') < strpos($body, '<nav class="client-nav ') && !str_contains($body, '/arcade'), 'the skip link comes before the nav, and there is no Arcade link');
 check(str_contains($body, '<a href="/#contact" data-messages-open>Contact</a>') && str_contains($body, '<a class="chat-launcher" href="/#contact" data-messages-open aria-label="Contact Tylilo, LLC">') && !str_contains($body, 'footer-contact') && !str_contains($body, 'mailto:contact@') && !str_contains($body, 'mailto:ryan@') && !str_contains($body, '.vcf'), 'the client footer Contact link opens Messages, with the contact form as a fallback');
 check(str_contains($body, '<a class="wordmark" href="/" aria-label="Tylilo, home">') && !str_contains($body, 'aria-label="Tylilo client account"'), 'the client-page logo goes to the homepage');
 check(str_contains($body, '<dialog class="chat-panel" id="messages-panel" aria-labelledby="messages-title" aria-describedby="messages-sub" data-guest="0"') && str_contains($body, 'role="log" aria-live="polite"') && str_contains($body, 'Sending as Dana') && str_contains($body, 'data-topic="question">I have a question</button>') && !str_contains($body, 'data-messages-guest') && str_contains($body, '/assets/js/messages.js'), 'the messages panel is a labelled dialog with a live log, quick replies, and the client’s own details');
 sleep(1);
 tylilo_client_update_save(0, ['title' => 'Nav test', 'items' => ['x'], 'significant' => 0, 'published' => 1], ['username' => 'ryan']);
 [$s, $body] = http('GET', '/client/feedback.php', $client);
-check(str_contains($body, 'class="client-nav-badge">') && str_contains($body, '<a href="/client/feedback.php" aria-current="page">Feedback</a>') && str_contains($body, '<nav class="client-crumbs" aria-label="Breadcrumb">'), 'subpages mark the current page, show a breadcrumb, and an unseen badge');
+check(str_contains($body, 'class="client-nav-badge">') && str_contains($body, 'href="/client/feedback.php" aria-current="page"') && str_contains($body, '>Feedback</span>') && str_contains($body, '<nav class="client-crumbs" aria-label="Breadcrumb">'), 'subpages mark the current page, show a breadcrumb, and an unseen badge');
 http('GET', '/client/updates.php', $client);
 [$s, $body] = http('GET', '/client/', $client);
 check(!str_contains($body, 'class="client-nav-badge"'), 'opening What’s new clears the badge');
 [$s, $body] = http('GET', '/client/account.php', $client);
-check($s === 200 && str_contains($body, 'DanaR') && str_contains($body, 'Change your password') && str_contains($body, '<a href="/client/account.php" aria-current="page">Your details</a>'), 'Your details shows the account and a password form');
+check($s === 200 && str_contains($body, 'DanaR') && str_contains($body, 'Change your password') && str_contains($body, 'href="/client/account.php" aria-current="page"') && str_contains($body, '>Your details</span>'), 'Your details shows the account and a password form');
 [$s, $body] = http('POST', '/client/account.php', $client, ['csrf' => csrf_from($body, 'password-title'), 'current_password' => 'wrong password here', 'new_password' => 'another long password', 'new_password_again' => 'another long password']);
 check($s === 200 && str_contains($body, 'That is not your current password.') && str_contains($body, 'aria-invalid="true"'), 'a wrong current password is refused with a field error');
 [$s, $body] = http('GET', '/client/account.php', $client);
