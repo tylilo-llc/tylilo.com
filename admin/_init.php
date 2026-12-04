@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require dirname(__DIR__) . '/includes/admin.php';
+require_once dirname(__DIR__) . '/includes/tools.php';
 
 tylilo_admin_boot();
 
@@ -64,6 +65,11 @@ function tylilo_admin_menu_groups(array $user): array
     if (tylilo_admin_can($user, 'notes')) {
         $site[] = ['/admin/notes.php', 'Notes'];
         $site[] = ['/admin/todos.php', 'To-dos'];
+    }
+    // Tools shows in the menu only once this person has connected a tool
+    // (roadmap #78). Until then the dashboard card and /admin/tools.php open it.
+    if (tylilo_admin_can($user, 'tools') && tylilo_tools_count(tylilo_tools_scope_admin($user)) > 0) {
+        $site[] = ['/admin/tools.php', 'Tools'];
     }
     $site[] = ['/admin/settings.php', 'Settings'];
     $site[] = ['/admin/notifications.php', 'Notifications'];
@@ -394,6 +400,11 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         }
         if (tylilo_admin_can($user, 'notes')) {
             $actions[] = ['/admin/notes.php', 'Open notes'];
+        }
+        if (tylilo_admin_can($user, 'tools')) {
+            $toolCount = tylilo_tools_count(tylilo_tools_scope_admin($user));
+            $body .= '<p>' . ($toolCount === 0 ? 'No tools connected yet.' : ($toolCount === 1 ? '1 tool connected.' : $toolCount . ' tools connected.')) . '</p>';
+            $actions[] = ['/admin/tools.php', $toolCount === 0 ? 'Connect a tool' : 'Open tools'];
         }
         $actions[] = ['/admin/settings.php', 'Settings'];
         if ($body === '') {

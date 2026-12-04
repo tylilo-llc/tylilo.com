@@ -45,6 +45,8 @@ function tylilo_send_core_headers(): void
     $frameSrc = "'self'";
     $connectSrc = "'self'";
     $mediaSrc = '';
+    $styleSrc = "'self' 'nonce-{$cspNonce}'";
+    $formAction = "'self'";
     $home = $requestPath === '/' || $requestPath === '/index.php';
     $needsTurnstile = $home || $requestPath === '/inquiry' || $requestPath === '/inquiry.php' || $requestPath === '/admin' || str_starts_with($requestPath, '/admin/')
         // The client footer contact window loads Turnstile when it opens.
@@ -53,6 +55,21 @@ function tylilo_send_core_headers(): void
         $scriptSrc .= ' https://challenges.cloudflare.com';
         $frameSrc .= ' https://challenges.cloudflare.com';
         $connectSrc .= ' https://challenges.cloudflare.com';
+    }
+    // Tools (admin now, client later): Google's Doc picker is Google's own script
+    // and frame. These sources apply to the Tools page only, never to the rest of the site.
+    if ($requestPath === '/admin/tools.php' || $requestPath === '/client/tools.php') {
+        $scriptSrc .= ' https://apis.google.com https://www.gstatic.com';
+        $frameSrc .= ' https://docs.google.com https://content.googleapis.com';
+        $connectSrc .= ' https://apis.google.com https://*.googleapis.com';
+        $imgSrc .= ' https://*.googleusercontent.com https://*.gstatic.com';
+        $styleSrc .= ' https://www.gstatic.com';
+        // "Continue to Google" is a form post that redirects to Google's sign-in.
+        $formAction .= ' https://accounts.google.com';
+        $testBase = getenv('TYLILO_GOOGLE_TEST_BASE');
+        if (PHP_SAPI === 'cli-server' && getenv('TYLILO_TEST_LOGIN') === '1' && is_string($testBase) && preg_match('#^http://127\.0\.0\.1:[0-9]{2,5}$#', $testBase) === 1) {
+            $formAction .= ' ' . $testBase; // tests only: the local mock stands in for Google
+        }
     }
     if ($requestPath === '/otradio' || str_starts_with($requestPath, '/otradio/')) {
         $otradioOrigin = 'https://pub-a3eee908554d4a948d807c160caa454e.r2.dev';
@@ -64,13 +81,13 @@ function tylilo_send_core_headers(): void
     header(
         "Content-Security-Policy: default-src 'self'; "
         . "base-uri 'self'; "
-        . "form-action 'self'; "
+        . "form-action {$formAction}; "
         . "frame-ancestors 'self'; "
         . "frame-src {$frameSrc}; "
         . "object-src 'none'; "
         . "img-src {$imgSrc}; "
         . "font-src 'self'; "
-        . "style-src 'self' 'nonce-{$cspNonce}'; "
+        . "style-src {$styleSrc}; "
         . "script-src {$scriptSrc}; "
         . "connect-src {$connectSrc}"
         . $mediaSrc

@@ -25,7 +25,7 @@ require $root . '/privacy.php';
 $html = (string) ob_get_clean();
 $text = html_entity_decode(strip_tags($html), ENT_QUOTES);
 
-check(str_contains($text, 'Effective date: November 29, 2026') && str_contains($text, 'Last updated: November 29, 2026'), 'shows an effective date and a last-updated date');
+check(str_contains($text, 'Effective date: December 4, 2026') && str_contains($text, 'Last updated: December 4, 2026'), 'shows an effective date and a last-updated date');
 check(str_contains($html, 'id="client-accounts"') && str_contains($text, 'password hash') && str_contains($text, 'tylilo_client') && str_contains($text, 'have your client account and record deleted'), 'covers client accounts: what is stored, sign-in data, and deletion');
 check(str_contains($html, 'id="dnt"') && str_contains($text, 'Do Not Track') && str_contains($text, 'does not change what it does'), 'says how Do Not Track signals are handled');
 check(str_contains($text, 'third parties') && str_contains($text, 'behavioral tracking'), 'says third-party behavioral tracking is not allowed');
@@ -41,5 +41,7 @@ foreach (['tyliloInquiryDraft', 'tylilo-theme', 'tyliloA2hsDismissed', 'redRainL
 check(str_contains($text, 'does not write radio-station data') && str_contains($text, 'does not contact radio or stream services'), 'says Crash Cars does not write radio-station data or contact radio services');
 check(!str_contains($html, 'crashcars.radio.v1') && !str_contains($html, 'crashcars.radio.v2'), 'does not name the old radio-station storage keys');
 check(!str_contains($text, 'TuneIn') && !str_contains($html, 'radiotime.com') && !str_contains($html, 'tritondigital.com') && !str_contains($html, 'live365.com'), 'does not name radio or stream services');
+check(str_contains($html, 'id="connected-tools"') && str_contains($text, 'drive.file') && str_contains($text, 'encrypted') && str_contains($text, 'Limited Use') && str_contains($text, 'Disconnect') && str_contains($text, 'Connected tools (team accounts)') && str_contains($text, 'such as Google). We do not sell it'), 'explains connected tools: Google Docs scope, encrypted tokens, who receives it, and disconnecting');
+check(str_contains($text, 'December 4, 2026: added Connected tools'), 'notes the connected tools change');
 echo "\n{$checks} checks, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

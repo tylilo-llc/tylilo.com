@@ -548,6 +548,74 @@ jobs:
           fi
           echo "No ntfy values were printed."
 
+      - name: Upload the Google Tools settings and encryption key to preview data only
+        if: steps.ftp.outputs.ready == 'true'
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_PICKER_API_KEY: ${{ secrets.GOOGLE_PICKER_API_KEY }}
+          GOOGLE_PROJECT_NUMBER: ${{ secrets.GOOGLE_PROJECT_NUMBER }}
+          TOOLS_ENCRYPTION_KEY: ${{ secrets.TOOLS_ENCRYPTION_KEY }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          # Tools (includes/tools-google.php, includes/tools.php): Google sign-in
+          # settings and the key that encrypts stored Google tokens. Preview data
+          # only. A secret that is not set is skipped, never written empty, so a
+          # missing secret cannot wipe a key that is already in place. Values are
+          # never printed.
+          umask 077
+          work=$(mktemp -d)
+          have_google=0
+          have_key=0
+          if [ -n "${GOOGLE_OAUTH_CLIENT_ID}" ] && [ -n "${GOOGLE_OAUTH_CLIENT_SECRET}" ] && [ -n "${GOOGLE_PICKER_API_KEY}" ] && [ -n "${GOOGLE_PROJECT_NUMBER}" ]; then
+            php -r 'file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export(json_encode(["client_id" => trim((string) getenv("GOOGLE_OAUTH_CLIENT_ID")), "client_secret" => trim((string) getenv("GOOGLE_OAUTH_CLIENT_SECRET")), "api_key" => trim((string) getenv("GOOGLE_PICKER_API_KEY")), "project_number" => trim((string) getenv("GOOGLE_PROJECT_NUMBER"))]), true).";\n");' "$work/tools-google.php"
+            have_google=1
+          fi
+          if [ -n "${TOOLS_ENCRYPTION_KEY}" ]; then
+            if [ "${#TOOLS_ENCRYPTION_KEY}" -lt 32 ]; then
+              echo "TOOLS_ENCRYPTION_KEY must be at least 32 characters. Tools will not store anything."
+            else
+              php -r 'file_put_contents($argv[1], "<?php\n\ndeclare(strict_types=1);\n\nreturn ".var_export(trim((string) getenv("TOOLS_ENCRYPTION_KEY")), true).";\n");' "$work/tools-key.php"
+              have_key=1
+            fi
+          fi
+          echo "Google settings: $([ "$have_google" -eq 1 ] && echo set || echo 'not all four set; skipped')"
+          echo "Encryption key: $([ "$have_key" -eq 1 ] && echo set || echo 'not set; skipped')"
+          upload() {
+            local file="$1" dest="$2"
+            case "$dest" in
+              *tylilo-data/*)
+                echo "Refusing to write a preview secret into a production data path."
+                return 1
+                ;;
+            esac
+            curl -k --silent --show-error --ftp-ssl --ssl-reqd --ftp-pasv --ftp-create-dirs \
+              --user "${FTP_USERNAME}:${FTP_PASSWORD}" \
+              -T "$work/$file" \
+              "ftp://${FTP_SERVER}/${dest}"
+          }
+          for file in tools-google.php tools-key.php; do
+            [ -f "$work/$file" ] || continue
+            stored=0
+            for dir in "tylilo-preview-data" "public_html/tylilo-preview-data" "public_html/preview.tylilo.com/data"; do
+              if upload "$file" "${dir}/${file}"; then
+                echo "Stored ${file} at ${dir}/."
+                stored=$((stored + 1))
+              else
+                echo "Could not store ${file} at ${dir}/."
+              fi
+            done
+            if [ "$stored" -eq 0 ]; then
+              echo "${file} was not stored. Tools will say what is missing."
+            fi
+          done
+          rm -rf "$work"
+          echo "No Tools values were printed."
+
       - name: Upload the consulting mail password and a self-test token to preview data only
         if: steps.ftp.outputs.ready == 'true'
         env:
