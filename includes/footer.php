@@ -58,6 +58,10 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
     <p class="admin-footer-line"><?php if ($tyliloFooterUser !== null): ?>Signed in as <strong><?= tylilo_e((string) ($tyliloFooterUser['username'] ?? '')) ?></strong><span aria-hidden="true"> · </span><?php endif; ?><?= tylilo_is_preview() ? 'Preview site' : 'Live site' ?><span aria-hidden="true"> · </span><a href="/privacy">Privacy</a><span aria-hidden="true"> · </span><a href="/accessibility">Accessibility</a></p>
 <?php endif; ?>
   </footer>
+<?php
+require_once __DIR__ . '/roadmap-capture.php';
+tylilo_roadmap_capture_render();
+?>
 <?php if (!empty($tyliloMessagesPanel)): ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/messages.js')) ?>" defer></script>
 <?php endif; ?>

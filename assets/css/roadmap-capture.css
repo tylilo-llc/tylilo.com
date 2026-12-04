@@ -1,0 +1,211 @@
+/* Owner-only "Add to roadmap" box. Loaded only for the signed-in owner. */
+
+html.has-roadmap-capture {
+  scroll-padding-bottom: 88px;
+}
+
+html.has-roadmap-capture .site-footer:not(.admin-footer) {
+  padding-bottom: 96px;
+}
+
+html.has-roadmap-capture.has-chat-launcher .site-footer:not(.admin-footer) {
+  padding-bottom: 96px;
+}
+
+.roadmap-capture-launcher {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--hero-text);
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.roadmap-capture-launcher:hover {
+  filter: brightness(1.08);
+}
+
+.roadmap-capture-launcher:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--focus-halo), var(--shadow);
+}
+
+html.has-chat-launcher .roadmap-capture-launcher {
+  right: auto;
+  left: max(1rem, env(safe-area-inset-left));
+}
+
+.roadmap-capture-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--card-bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.roadmap-capture-dialog::backdrop {
+  background: rgba(10, 49, 97, 0.45);
+}
+
+html[data-theme="dark"] .roadmap-capture-dialog::backdrop,
+html[data-theme="auto"] .roadmap-capture-dialog::backdrop {
+  background: rgba(4, 16, 31, 0.65);
+}
+
+@media (prefers-color-scheme: light) {
+  html[data-theme="auto"] .roadmap-capture-dialog::backdrop {
+    background: rgba(10, 49, 97, 0.45);
+  }
+}
+
+.roadmap-capture-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.5rem 1.25rem;
+}
+
+.roadmap-capture-head h2 {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.roadmap-capture-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.35rem -0.35rem 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.roadmap-capture-close:hover {
+  background: var(--chip-bg);
+}
+
+.roadmap-capture-hint,
+.roadmap-capture-page {
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.roadmap-capture-form,
+.roadmap-capture-success {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+
+.roadmap-capture-field label {
+  display: block;
+  font-weight: 800;
+  margin-bottom: 0.35rem;
+}
+
+.roadmap-capture-field textarea {
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.85rem;
+  background: var(--field-bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.roadmap-capture-field textarea::placeholder {
+  color: var(--placeholder);
+}
+
+.roadmap-capture-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.roadmap-capture-success {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-radius: 0 0 1.25rem 1.25rem;
+}
+
+.roadmap-capture-success a {
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.roadmap-capture-success[hidden],
+.roadmap-capture-form[hidden],
+.field-error[hidden] {
+  display: none;
+}
+
+.roadmap-capture .field-error {
+  color: var(--danger);
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 40rem) {
+  .roadmap-capture-launcher span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .roadmap-capture-launcher {
+    width: 3.5rem;
+    height: 3.5rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .roadmap-capture-dialog {
+    width: calc(100vw - 1.5rem);
+    max-width: none;
+    margin-top: auto;
+    margin-right: 0.75rem;
+    margin-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    margin-left: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-capture-launcher,
+  .roadmap-capture-dialog {
+    transition: none;
+  }
+}
