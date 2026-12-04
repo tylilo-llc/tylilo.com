@@ -52,6 +52,9 @@ if ($method === 'POST') {
                 'text' => $text,
                 'page_url' => $pageUrl,
                 'page_title' => $pageTitle,
+                'section' => tylilo_admin_field('section'),
+                'ready' => tylilo_admin_field('ready'),
+                'discuss_first' => tylilo_admin_field('discuss_first'),
             ], $by);
         } catch (TyliloRoadmapRemoteError $error) {
             $item = null;
@@ -101,8 +104,14 @@ $html .= '<form method="post" action="/admin/roadmap-capture.php">';
 $html .= '<input type="hidden" name="csrf" value="' . tylilo_e($csrf) . '">';
 $html .= '<input type="hidden" name="page_url" value="' . tylilo_e($pageUrl) . '">';
 $html .= '<input type="hidden" name="page_title" value="' . tylilo_e($pageTitle) . '">';
+$posted = tylilo_roadmap_capture_options([
+    'section' => tylilo_admin_field('section') !== '' ? tylilo_admin_field('section') : (is_string($_GET['section'] ?? null) ? (string) $_GET['section'] : 'preview'),
+    'ready' => tylilo_admin_field('ready') !== '' ? tylilo_admin_field('ready') : (is_string($_GET['ready'] ?? null) ? (string) $_GET['ready'] : ''),
+    'discuss_first' => tylilo_admin_field('discuss_first') !== '' ? tylilo_admin_field('discuss_first') : (is_string($_GET['discuss_first'] ?? null) ? (string) $_GET['discuss_first'] : ''),
+]);
 $html .= '<div class="field"><label for="roadmap-capture-text">Idea or fix</label>';
 $html .= '<textarea id="roadmap-capture-text" name="text" rows="8" required maxlength="' . TYLILO_ROADMAP_NOTES_MAX . '">' . tylilo_e($text) . '</textarea></div>';
+$html .= tylilo_roadmap_capture_options_html($posted['section'], $posted['ready'], $posted['discuss_first']);
 $html .= '<p><button type="submit" class="btn send">Save to roadmap</button></p>';
 $html .= '</form></div>';
 tylilo_admin_layout('Add to roadmap', $html);

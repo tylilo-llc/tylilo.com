@@ -47,6 +47,7 @@ def run() -> dict:
         page.wait_for_timeout(200)
         if shot_dir is not None:
             page.screenshot(path=str(shot_dir / "capture-home-open.png"), full_page=True)
+            page.screenshot(path=str(shot_dir / "capture-options-open.png"), full_page=False)
         page.add_script_tag(url=base + "/__axe.js")
         results = page.evaluate(
             """async () => {
