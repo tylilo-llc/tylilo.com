@@ -4088,3 +4088,12 @@ button.tools-connect-btn { border: 0; cursor: pointer; font-family: inherit; fon
 button.tools-connect-btn:disabled { opacity: 0.6; cursor: progress; }
 .tools-connect-btn[hidden] { display: none; }
 .tools-search label { display: block; margin: 16px 0 6px; font-weight: 700; }
+.tools-other { flex: 1 1 100%; margin-top: 12px; padding-top: 4px; }
+.tools-other summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.tools-other-form { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line, #5C6B80); display: grid; gap: 10px; }
+.tools-other-form h5 { margin: 0; font-size: 1rem; }
+.tools-other-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.tools-other-row > div { flex: 1 1 16rem; min-width: 0; }
+.tools-other-row label { display: block; font-weight: 700; margin-bottom: 4px; }
+.tools-other-row input { width: 100%; box-sizing: border-box; }
+.tools-unchecked { display: inline-block; margin-left: 6px; font-weight: 400; font-size: 0.875rem; }

@@ -100,6 +100,18 @@ if ($uri === '/revoke' && $method === 'POST') {
     $note('revoke');
     $json(200, []);
 }
+if ($uri === '/drive/v3/files' && $method === 'POST') {
+    $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+    $body = json_decode((string) file_get_contents('php://input'), true);
+    $note('drive-create', ['bearer' => str_starts_with($auth, 'Bearer AT-'), 'json' => str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json'), 'mime' => is_array($body) ? ($body['mimeType'] ?? '') : '', 'name' => is_array($body) ? ($body['name'] ?? '') : '']);
+    if (!str_starts_with($auth, 'Bearer AT-')) {
+        $json(401, ['error' => ['code' => 401]]);
+    }
+    if (is_array($body) && ($body['name'] ?? '') === 'FAIL') {
+        $json(500, ['error' => ['code' => 500]]);
+    }
+    $json(200, ['id' => 'CREATED_DOC_12345', 'name' => is_array($body) ? (string) ($body['name'] ?? '') : '', 'mimeType' => 'application/vnd.google-apps.document']);
+}
 if (preg_match('#^/drive/v3/files/([A-Za-z0-9_-]+)$#', $uri, $m) === 1) {
     $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
     $note('drive-get', ['id' => $m[1], 'bearer' => str_starts_with($auth, 'Bearer AT-')]);
@@ -109,6 +121,7 @@ if (preg_match('#^/drive/v3/files/([A-Za-z0-9_-]+)$#', $uri, $m) === 1) {
     $files = [
         'DOC_ID_GOOD_12345' => ['id' => 'DOC_ID_GOOD_12345', 'name' => 'Business plan', 'mimeType' => 'application/vnd.google-apps.document', 'trashed' => false],
         'DOC_ID_TWO_123456' => ['id' => 'DOC_ID_TWO_123456', 'name' => 'Client notes <b>x</b>', 'mimeType' => 'application/vnd.google-apps.document', 'trashed' => false],
+        'DOC_ID_LINK_12345' => ['id' => 'DOC_ID_LINK_12345', 'name' => 'Linked and shared', 'mimeType' => 'application/vnd.google-apps.document', 'trashed' => false],
         'SHEET_ID_12345678' => ['id' => 'SHEET_ID_12345678', 'name' => 'Tracker', 'mimeType' => 'application/vnd.google-apps.spreadsheet', 'trashed' => false],
         'TRASHED_DOC_12345' => ['id' => 'TRASHED_DOC_12345', 'name' => 'Old', 'mimeType' => 'application/vnd.google-apps.document', 'trashed' => true],
     ];

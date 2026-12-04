@@ -270,6 +270,54 @@ check($status === 409 && str_contains($body, 'Connect Google Docs first') && !st
 [$status, $body] = $attach($sam, csrf_from($samPage), 'DOC_ID_GOOD_12345');
 check(str_contains($body, 'Connect Google Docs first') && tylilo_tools_attachments('admin:2') === [], 'another account cannot attach through this connection');
 
+// 6b. Ways to attach a Doc that need no third-party cookies (Safari blocks what Google's picker needs).
+check(str_contains($two, 'id="tools-other"') && str_contains($two, 'Other ways to attach a Doc') && str_contains($two, 'Create a new Doc') && str_contains($two, 'Add a Doc by link') && str_contains($two, 'name="doc_link"') && str_contains($two, 'needs your browser to allow cookies from Google'), 'the page offers other ways to attach a Doc, and says why');
+check(preg_match('/<label for="tools-link">Link to the Doc<\/label><input id="tools-link"/', $two) === 1 && preg_match('/<label for="tools-new-title">Title \(optional\)<\/label><input id="tools-new-title"/', $two) === 1, 'each of those fields has a label');
+check(preg_match('/<form class="tools-other-form" method="post"[^>]*><input type="hidden" name="csrf"/', $two) === 1 && !str_contains($two, 'tools-other" hidden') && !str_contains($two, '<details class="tools-other" id="tools-other" hidden'), 'they are plain forms with a CSRF token and need no JavaScript');
+$logCount = static fn (string $what): int => count(array_filter(mock_log(), static fn (array $r): bool => $r['what'] === $what));
+[$status, $body] = http('POST', '/admin/tools.php', $ryan, ['csrf' => 'bad', 'action' => 'create_doc', 'doc_title' => 'X']);
+check(str_contains($body, 'That request was not accepted') && $logCount('drive-create') === 0, 'a bad CSRF token creates nothing');
+[$status, $body] = http('POST', '/admin/tools.php', $sam, ['csrf' => csrf_from($samPage), 'action' => 'create_doc', 'doc_title' => 'X']);
+check(str_contains($body, 'Connect Google Docs first') && $logCount('drive-create') === 0, 'an account with nothing connected cannot create a Doc');
+[$status, $body] = http('POST', '/admin/tools.php', $ryan, ['csrf' => $csrf2, 'action' => 'create_doc', 'doc_title' => 'FAIL']);
+check(str_contains($body, 'Google could not create the Doc') && count(tylilo_tools_attachments('admin:1')) === 2, 'if Google cannot create the Doc, nothing is attached');
+[$status, , $h] = http('POST', '/admin/tools.php', $ryan, ['csrf' => $csrf2, 'action' => 'create_doc', 'doc_title' => "Kickoff \x01notes"]);
+$made = array_values(array_filter(mock_log(), static fn (array $r): bool => $r['what'] === 'drive-create' && $r['name'] !== 'FAIL'));
+check($status === 303 && str_contains($h['location'] ?? '', 'done=created') && $made !== [] && $made[0]['bearer'] === true && $made[0]['json'] === true && $made[0]['mime'] === 'application/vnd.google-apps.document', 'Create a new Doc asks Google to make a Google Doc with the person’s own token');
+$att = array_values(array_filter(tylilo_tools_attachments('admin:1'), static fn (array $a): bool => $a['doc_id'] === 'CREATED_DOC_12345'));
+check(count($att) === 1 && $att[0]['verified'] === true && $att[0]['name'] === 'Kickoff notes', 'the new Doc is attached, checked, with a clean title');
+[$status, , $h] = http('POST', '/admin/tools.php', $ryan, ['csrf' => $csrf2, 'action' => 'detach', 'id' => $att[0]['id']]);
+
+$link = static fn (string $url, string $title = '') => http('POST', '/admin/tools.php', $ryan, ['csrf' => $csrf2, 'action' => 'attach_link', 'doc_link' => $url, 'doc_title' => $title]);
+foreach (['not a link', 'https://evil.example/document/d/DOC_ID_GOOD_12345/edit', 'https://docs.google.com.evil.example/document/d/ABCDEFGHIJKL/edit', 'http://docs.google.com/document/d/ABCDEFGHIJKL/edit', 'https://docs.google.com/spreadsheets/d/ABCDEFGHIJKL/edit', 'https://docs.google.com/document/d/short/edit', 'javascript:alert(1)', 'https://user:pw@docs.google.com/document/d/ABCDEFGHIJKL/edit'] as $bad) {
+    [$status, $body] = $link($bad);
+    check($status === 200 && str_contains($body, 'That is not a link to a Google Doc') && count(tylilo_tools_attachments('admin:1')) === 2, 'a link that is not a Google Doc link is refused: ' . substr($bad, 0, 48));
+}
+[$status, $body] = $link('https://docs.google.com/document/d/SHEET_ID_12345678/edit');
+check(str_contains($body, 'not a Google Doc, or it is in the trash') && count(tylilo_tools_attachments('admin:1')) === 2, 'a Doc link to something that is not a Doc is refused');
+[$status, $body] = $link('https://docs.google.com/document/d/DOC_ID_GOOD_12345/edit');
+check(str_contains($body, 'already attached') && count(tylilo_tools_attachments('admin:1')) === 2, 'a link to a Doc already attached says so');
+[$status, , $h] = $link('https://docs.google.com/document/u/0/d/x', '');
+[$status, , $h] = $link('https://docs.google.com/u/1/document/d/DOC_ID_LINK_12345/edit?usp=sharing#heading=h.abc', 'Ignored title');
+$linked = array_values(array_filter(tylilo_tools_attachments('admin:1'), static fn (array $a): bool => $a['doc_id'] === 'DOC_ID_LINK_12345'));
+check($status === 303 && str_contains($h['location'] ?? '', 'done=attached') && count($linked) === 1 && $linked[0]['verified'] === true && $linked[0]['name'] === 'Linked and shared', 'a link to a Doc Google will show is checked, and takes Google’s title, not the typed one');
+[$status, , $h] = $link('https://docs.google.com/document/d/UNSHARED_DOC_1234/edit?usp=sharing', '<i>Plan</i>');
+$unchecked = array_values(array_filter(tylilo_tools_attachments('admin:1'), static fn (array $a): bool => $a['doc_id'] === 'UNSHARED_DOC_1234'));
+check($status === 303 && str_contains($h['location'] ?? '', 'done=linked') && count($unchecked) === 1 && $unchecked[0]['verified'] === false && $unchecked[0]['url'] === 'https://docs.google.com/document/d/UNSHARED_DOC_1234/edit', 'a link Google will not show to this connection is kept as a link only, rebuilt from its id');
+[, $linkedPage] = http('GET', '/admin/tools.php?done=linked', $ryan);
+check(str_contains($linkedPage, 'Google does not let this site look inside that Doc') && str_contains($linkedPage, '&lt;i&gt;Plan&lt;/i&gt;') && !str_contains($linkedPage, '<i>Plan</i>') && str_contains($linkedPage, 'Link only, not checked by Google') && str_contains($linkedPage, 'href="https://docs.google.com/document/d/UNSHARED_DOC_1234/edit" target="_blank" rel="noopener noreferrer"'), 'the list marks it “Link only, not checked by Google”, escapes the title, and opens in a new tab');
+[$status, , $h] = $link('https://docs.google.com/document/d/ANOTHERUNSHARED12/edit', '');
+$noTitle = array_values(array_filter(tylilo_tools_attachments('admin:1'), static fn (array $a): bool => $a['doc_id'] === 'ANOTHERUNSHARED12'));
+check(count($noTitle) === 1 && $noTitle[0]['name'] === 'Google Doc', 'a link with no title is called “Google Doc”');
+[$status, $body] = http('POST', '/admin/tools.php', $ryan, ['csrf' => 'bad', 'action' => 'attach_link', 'doc_link' => 'https://docs.google.com/document/d/CSRFNOTALLOWED1/edit']);
+check(str_contains($body, 'That request was not accepted') && count(array_filter(tylilo_tools_attachments('admin:1'), static fn (array $a): bool => $a['doc_id'] === 'CSRFNOTALLOWED1')) === 0, 'a bad CSRF token attaches no link');
+[$status, $body] = http('POST', '/admin/tools.php', $sam, ['csrf' => csrf_from($samPage), 'action' => 'attach_link', 'doc_link' => 'https://docs.google.com/document/d/UNSHARED_DOC_1234/edit']);
+check(str_contains($body, 'Connect Google Docs first') && tylilo_tools_attachments('admin:2') === [], 'an account with nothing connected cannot attach a link');
+foreach ([$linked[0], $unchecked[0], $noTitle[0]] as $row) {
+    http('POST', '/admin/tools.php', $ryan, ['csrf' => $csrf2, 'action' => 'detach', 'id' => $row['id']]);
+}
+check(count(tylilo_tools_attachments('admin:1')) === 2, 'the extra Docs were removed again');
+
 // 7. Picker token.
 [$status, $body, $h] = http('POST', '/admin/tools.php', $ryan, ['csrf' => 'bad', 'action' => 'picker_token']);
 check($status === 403 && !str_contains($body, 'AT-'), 'the picker token needs a good CSRF token');

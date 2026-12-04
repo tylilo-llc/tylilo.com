@@ -43,5 +43,6 @@ check(!str_contains($html, 'crashcars.radio.v1') && !str_contains($html, 'crashc
 check(!str_contains($text, 'TuneIn') && !str_contains($html, 'radiotime.com') && !str_contains($html, 'tritondigital.com') && !str_contains($html, 'live365.com'), 'does not name radio or stream services');
 check(str_contains($html, 'id="connected-tools"') && str_contains($text, 'drive.file') && str_contains($text, 'encrypted') && str_contains($text, 'Limited Use') && str_contains($text, 'Disconnect') && str_contains($text, 'Connected tools (team accounts)') && str_contains($text, 'such as Google). We do not sell it'), 'explains connected tools: Google Docs scope, encrypted tokens, who receives it, and disconnecting');
 check(str_contains($text, 'December 4, 2026: added Connected tools'), 'notes the connected tools change');
+check(str_contains($text, 'Create a new Doc') && str_contains($text, 'pasting its link') && str_contains($text, 'not checked by Google'), 'explains creating a Doc and adding a Doc by link');
 echo "\n{$checks} checks, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

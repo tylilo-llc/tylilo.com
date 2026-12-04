@@ -125,6 +125,37 @@ check(count($att) === 1 && $att[0]['url'] === 'https://docs.google.com/document/
 file_put_contents($path, '{not json');
 check(tylilo_tools_with()['connections'] === [], 'a damaged file reads as empty');
 
+// Pasted Doc links.
+foreach ([
+    'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit' => '1AbCdEfGhIjKlMnOp',
+    'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp' => '1AbCdEfGhIjKlMnOp',
+    'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/' => '1AbCdEfGhIjKlMnOp',
+    '  https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit?usp=sharing#heading=h.x  ' => '1AbCdEfGhIjKlMnOp',
+    'https://docs.google.com/document/u/0/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://docs.google.com/u/2/document/d/1AbCdEfGhIjKlMnOp/edit' => '1AbCdEfGhIjKlMnOp',
+    'HTTPS://DOCS.GOOGLE.COM/document/d/1AbCdEfGhIjKlMnOp/edit' => '1AbCdEfGhIjKlMnOp',
+    'http://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view' => '',
+    'https://docs.google.com.evil.example/document/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://evil.example/https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://user@docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://docs.google.com:8443/document/d/1AbCdEfGhIjKlMnOp/edit' => '',
+    'https://docs.google.com/document/d/short/edit' => '',
+    'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/../x' => '',
+    'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit"onclick="x' => '',
+    'javascript:alert(1)' => '',
+    '' => '',
+    '1AbCdEfGhIjKlMnOp' => '',
+] as $in => $want) {
+    check(tylilo_tools_doc_id_from_link((string) $in) === $want, 'link ' . ($want === '' ? 'refused' : 'accepted') . ': ' . substr((string) $in, 0, 60));
+}
+check(str_contains((string) file_get_contents($root . '/includes/tools-google.php'), "'code' => 'not_shared'"), 'a Doc Google will not show is reported as not_shared');
+$legacy = tylilo_tools_clean_attachment(['id' => '0123456789abcdef', 'scope' => 'admin:1', 'connection_id' => '0123456789abcdef', 'doc_id' => 'ABCDEFGHIJKL', 'name' => 'x']);
+$flag = tylilo_tools_clean_attachment(['id' => '0123456789abcdef', 'scope' => 'admin:1', 'connection_id' => '0123456789abcdef', 'doc_id' => 'ABCDEFGHIJKL', 'name' => 'x', 'verified' => false]);
+check($legacy !== null && $legacy['verified'] === true && $flag !== null && $flag['verified'] === false, 'earlier attachments count as checked, and a link-only flag is kept');
+
 shell_exec('rm -rf ' . escapeshellarg($dir));
 echo "\n{$checks} checks, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);
