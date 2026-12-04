@@ -104,7 +104,7 @@ require __DIR__ . '/includes/head.php';
         </div>
         <aside class="help-contact" aria-labelledby="still-heading">
           <h2 id="still-heading">Can’t find it?</h2>
-          <p>Write to us and we will help. Clients can use Messages. Everyone can email <a href="mailto:contact@tylilo.com">contact@tylilo.com</a>.</p>
+          <p>Write to us and we will help. Clients can use Messages. Everyone else can use the <a href="/#contact">contact form</a>.</p>
           <p><a class="btn" href="/help/contact">Ways to contact us</a></p>
         </aside>
       </div>

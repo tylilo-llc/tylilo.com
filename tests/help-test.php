@@ -66,7 +66,7 @@ $known = ['/', '/inquiry', '/accessibility', '/privacy', '/terms', '/help', '/cl
 $bad = [];
 foreach (array_unique($m[1]) as $href) {
     if (str_starts_with($href, 'mailto:')) {
-        if (!in_array($href, ['mailto:contact@tylilo.com', 'mailto:ryan@tylilo.com'], true)) {
+        if (!in_array($href, ['mailto:ryan@tylilo.com'], true)) {
             $bad[] = $href;
         }
         continue;
@@ -91,7 +91,7 @@ $top = static fn (string $q): string => tylilo_help_search($q)['results'][0]['ti
 check($top('forgot password') === 'Reset a forgotten password', 'search: "forgot password" finds the reset article first');
 check($top('cant sign in') === 'I can’t sign in' && $top('can’t sign in') === 'I can’t sign in', 'search ignores apostrophes and filler words');
 check(tylilo_help_search('zzzz')['mode'] === 'none' && tylilo_help_search('   ')['mode'] === 'empty', 'search: no match and empty query are handled');
-check($top('contact@tylilo.com') !== '' && $top('dark mode') === 'Light and dark themes', 'search: keywords and email addresses match');
+check($top('contact form') !== '' && $top('dark mode') === 'Light and dark themes', 'search: contact form and theme queries match');
 check(count(tylilo_help_search('how do I message you about a project')['results']) <= 10, 'partial matches are capped');
 
 // Pages.

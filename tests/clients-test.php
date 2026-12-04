@@ -38,6 +38,15 @@ function check(bool $ok, string $label): void
     }
 }
 
+$footer = (string) file_get_contents($root . '/includes/footer.php');
+check(
+    str_contains($footer, '<a href="/#contact">Contact</a>')
+    && str_contains($footer, '<a href="/#contact" data-messages-open>Contact</a>')
+    && !str_contains($footer, 'mailto:'),
+    'the public footer Contact link goes to the contact form, and the client one opens Messages'
+);
+check(TYLILO_CONTACT_EMAIL === 'hello@tylilo.com', 'public contact form mail still goes to hello@tylilo.com');
+
 $user = static fn (int $id, string $name, string $role, array $perms): array => [
     'id' => $id, 'username' => $name, 'password_hash' => 'x', 'role' => $role, 'disabled' => 0,
     'permissions' => $perms, 'totp_secret' => '', 'totp_enabled' => 0, 'recovery_hashes' => '[]',
@@ -623,7 +632,7 @@ check((int) tylilo_client_main_account(tylilo_clients_read(), $dana)['updates_op
 check(str_contains($body, '<nav class="client-nav" aria-label="Client account">') && str_contains($body, '<a href="/client/" aria-current="page">Account home</a>'), 'the account home has the client nav with the current page marked');
 check(str_contains($body, 'href="/client/updates.php">What’s new</a>') && str_contains($body, 'href="/client/account.php">Your details</a>') && str_contains($body, 'action="/client/logout.php"') && str_contains($body, 'class="client-dash"'), 'the nav and dashboard link to each area, with sign out');
 check(strpos($body, 'class="skip-link" href="#main"') < strpos($body, '<nav class="client-nav"') && !str_contains($body, '/arcade'), 'the skip link comes before the nav, and there is no Arcade link');
-check(str_contains($body, '<a href="mailto:contact@tylilo.com">Contact</a>') && str_contains($body, '<a class="chat-launcher" href="/#contact" data-messages-open aria-label="Contact Tylilo, LLC">') && !str_contains($body, 'footer-contact') && !str_contains($body, 'mailto:ryan@') && !str_contains($body, '.vcf'), 'the client footer has a plain Contact email link and the corner launcher opens Messages');
+check(str_contains($body, '<a href="/#contact" data-messages-open>Contact</a>') && str_contains($body, '<a class="chat-launcher" href="/#contact" data-messages-open aria-label="Contact Tylilo, LLC">') && !str_contains($body, 'footer-contact') && !str_contains($body, 'mailto:contact@') && !str_contains($body, 'mailto:ryan@') && !str_contains($body, '.vcf'), 'the client footer Contact link opens Messages, with the contact form as a fallback');
 check(str_contains($body, '<a class="wordmark" href="/" aria-label="Tylilo, home">') && !str_contains($body, 'aria-label="Tylilo client account"'), 'the client-page logo goes to the homepage');
 check(str_contains($body, '<dialog class="chat-panel" id="messages-panel" aria-labelledby="messages-title" aria-describedby="messages-sub" data-guest="0"') && str_contains($body, 'role="log" aria-live="polite"') && str_contains($body, 'Sending as Dana') && str_contains($body, 'data-topic="question">I have a question</button>') && !str_contains($body, 'data-messages-guest') && str_contains($body, '/assets/js/messages.js'), 'the messages panel is a labelled dialog with a live log, quick replies, and the client’s own details');
 sleep(1);

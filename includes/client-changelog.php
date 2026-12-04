@@ -34,4 +34,5 @@ return [
     ['at' => '2026-11-29 21:29', 'text' => 'The round button in the corner opens a messages panel where you can send us a message and see our replies.'],
     ['at' => '2026-11-30 09:28', 'text' => 'Text across the site is a little smaller and easier to scan, and the footer is lighter, with a plain Contact email link.'],
     ['at' => '2026-12-03 15:48', 'text' => 'A new Help center explains how everything on the client side works, with topics you can browse and a search box that answers as you type.'],
+    ['at' => '2026-12-04 08:46', 'text' => 'The Contact link in the footer now opens the contact form. If you are signed in, it opens Messages.'],
 ];
