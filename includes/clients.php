@@ -721,6 +721,8 @@ function tylilo_client_delete(int $id, array $actor): bool
     if ($done) {
         require_once __DIR__ . '/messages.php';
         tylilo_messages_delete_for_client($id);
+        require_once __DIR__ . '/calendar.php';
+        tylilo_cal_delete_for_client($id);
         tylilo_client_activity((int) ($actor['id'] ?? 0), (string) ($actor['username'] ?? ''), 'client-delete', 'Deleted client #' . $id);
     }
 
@@ -1473,6 +1475,7 @@ function tylilo_client_section(string $path): string
     return match (true) {
         $path === '/client/' || $path === '/client' || $path === '/client/index.php' => 'home',
         str_starts_with($path, '/client/updates') => 'updates',
+        str_starts_with($path, '/client/calendar') => 'calendar',
         str_starts_with($path, '/client/feedback') => 'feedback',
         str_starts_with($path, '/client/account') => 'account',
         default => '',
@@ -1518,7 +1521,7 @@ function tylilo_client_mark_updates_seen(int $accountId, ?int $now = null): void
  */
 function tylilo_client_nav_items(array $current): array
 {
-    $items = [['home', '/client/', 'Account home'], ['updates', '/client/updates.php', 'What’s new']];
+    $items = [['home', '/client/', 'Account home'], ['calendar', '/client/calendar.php', 'Calendar'], ['updates', '/client/updates.php', 'What’s new']];
     if (!function_exists('tylilo_client_feedback_open_for')) {
         require_once __DIR__ . '/client-feedback.php';
     }
@@ -1565,7 +1568,7 @@ function tylilo_client_layout(string $title, string $main, ?array $current = nul
     if ($current !== null) {
         echo '<div class="client-nav-bar"><div class="wrap client-nav-wrap">' . tylilo_client_nav_html($current, $section) . '</div></div>';
     }
-    echo '<main id="main" tabindex="-1"><div class="wrap client-wrap">';
+    echo '<main id="main" tabindex="-1"><div class="wrap client-wrap' . ($section === 'calendar' ? ' client-wrap-wide' : '') . '">';
     if ($current !== null && $section !== 'home') {
         echo '<nav class="client-crumbs" aria-label="Breadcrumb"><ol><li><a href="/client/">Your account</a></li><li><span aria-current="page">' . tylilo_e($title) . '</span></li></ol></nav>';
     } else {

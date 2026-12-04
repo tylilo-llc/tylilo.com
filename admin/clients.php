@@ -357,7 +357,7 @@ if (isset($_GET['id'])) {
     if ((string) $c['notes'] !== '') {
         $html .= '<h3>Private notes</h3><p class="client-notes">' . nl2br(tylilo_e((string) $c['notes'])) . '</p>';
     }
-    $html .= '<p><a class="btn" href="/admin/clients.php?id=' . $id . '&amp;edit=1">Edit client</a></p></div>';
+    $html .= '<p><a class="btn" href="/admin/clients.php?id=' . $id . '&amp;edit=1">Edit client</a> <a class="btn" href="/admin/calendar.php?client=' . $id . '">Open this client’s calendar</a></p></div>';
 
     // Sign-in panel.
     $html .= '<div class="card client-login" id="client-signin"><h2>Client sign-in</h2>';
