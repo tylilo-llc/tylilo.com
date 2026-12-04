@@ -62,7 +62,7 @@ check(preg_match('/\badmin\b|\bPR #\d|\.php\b/i', $visible) !== 1, 'no admin, PR
 // Links in the content point somewhere real.
 preg_match_all('/href="([^"]+)"/', $all, $m);
 $privacy = (string) file_get_contents($root . '/privacy.php');
-$known = ['/', '/inquiry', '/accessibility', '/privacy', '/terms', '/help', '/client/', '/client/forgot.php'];
+$known = ['/', '/inquiry', '/accessibility', '/privacy', '/terms', '/help', '/client/', '/client/forgot.php', '/client/calendar.php'];
 $bad = [];
 foreach (array_unique($m[1]) as $href) {
     if (str_starts_with($href, 'mailto:')) {

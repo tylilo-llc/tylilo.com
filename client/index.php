@@ -52,6 +52,7 @@ if ($current !== null) {
         $tiles[] = ['feedback', '/client/feedback.php', 'Feedback on the site',
             'Leave comments on any page with “Comment on this page” at the top. ' . ($mineCount === 0 ? 'You have not sent any feedback yet.' : ($mineCount === 1 ? 'You have sent 1 item.' : 'You have sent ' . $mineCount . ' items.')), 'Open feedback'];
     }
+    $tiles[] = ['calendar', '/client/calendar.php', 'Calendar', 'Your meetings and key dates with Tylilo, LLC, with a private link to add them to Google, Apple or Outlook Calendar.', 'Open the calendar'];
     $tiles[] = ['account', '/client/account.php', 'Your details', 'See the details we hold, change your password, and manage update emails.', 'Open your details'];
     $tiles[] = ['help', '/help', 'Help center', 'Search answers about signing in, messages, feedback, inquiries, privacy, and more.', 'Open the help center'];
     if (tylilo_is_preview()) {

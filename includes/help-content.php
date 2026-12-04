@@ -244,6 +244,42 @@ function tylilo_help_categories(): array
             ],
         ],
         [
+            'slug' => 'calendar',
+            'title' => 'Calendar',
+            'summary' => 'Your meetings and key dates, and how to add them to Google, Apple, or Outlook Calendar.',
+            'description' => 'How to use the Tylilo, LLC calendar: see your meetings and key dates, add them to Google, Apple, or Outlook Calendar, and keep the link private.',
+            'articles' => [
+                [
+                    'id' => 'see-your-calendar',
+                    'title' => 'See your meetings and key dates',
+                    'summary' => 'The Calendar page shows what is coming up, in Eastern Time.',
+                    'keywords' => 'calendar meeting session schedule appointment date deadline milestone month agenda',
+                    'body' => '<p>Choose <strong>Calendar</strong> in the menu of your account, or the Calendar card on your account home. You see a month at a time: a grid on larger screens, and always a list of each day’s events underneath, which is easier to read on a phone. Use the month links at the top to move between months.</p>'
+                        . '<p>Times are in Eastern Time. Each event shows its type, such as session or deadline, and any notes or meeting link we added. Tylilo, LLC adds the events; you cannot change them from this page. If something looks wrong, send us a <a href="/help/messages">message</a>.</p>',
+                ],
+                [
+                    'id' => 'add-the-calendar-to-your-app',
+                    'title' => 'Add it to Google, Apple, or Outlook Calendar',
+                    'summary' => 'Make a private link once, and your app keeps itself up to date.',
+                    'keywords' => 'subscribe ical ics webcal google apple outlook calendar link feed sync add phone',
+                    'body' => '<ol>'
+                        . '<li>Open <a href="/client/calendar.php#subscribe">Calendar</a> and scroll to <strong>Add this calendar to your own calendar app</strong>.</li>'
+                        . '<li>Choose <strong>Make a private link</strong>. The link shows once, so copy it right away.</li>'
+                        . '<li>Choose <strong>Add to Google Calendar</strong>, <strong>Add to Apple Calendar</strong>, or <strong>Add to Outlook</strong>. Or open <strong>Add it by hand instead</strong> for step-by-step instructions and paste the link yourself.</li>'
+                        . '</ol>'
+                        . '<p>Your calendar app then checks for changes by itself, usually every few hours to a day, so a new event may take a while to appear. The link is one way: it sends events from us to your app. Nothing you change in your app comes back to us.</p>',
+                ],
+                [
+                    'id' => 'keep-the-calendar-link-private',
+                    'title' => 'Keep your calendar link private',
+                    'summary' => 'Make a new link, or turn it off, whenever you like.',
+                    'keywords' => 'private link reset new revoke turn off share secret stop sync lost',
+                    'body' => '<p>Anyone who has your calendar link can see the events on it, so do not share it. We keep only a fingerprint of the link, so we cannot show it again. If you lose it, or think someone else has it, choose <strong>Make a new link</strong>; the old link stops working at once and you add the new one to your app. <strong>Turn the link off</strong> stops it without making a new one.</p>'
+                        . '<p>Your link shows only your events, never another client’s, and it never includes anything we mark as for our team only. See <a href="/privacy#calendar-feeds">Consulting calendar in the privacy policy</a>.</p>',
+                ],
+            ],
+        ],
+        [
             'slug' => 'contact',
             'title' => 'Contact us',
             'summary' => 'Every way to reach Tylilo, LLC, and which one to use.',

@@ -45,6 +45,7 @@ function tylilo_admin_menu_groups(array $user): array
             $consulting[] = ['/admin/client-feedback.php', 'Client feedback'];
         }
         $consulting[] = ['/admin/messages.php', 'Messages'];
+        $consulting[] = ['/admin/calendar.php', 'Calendar'];
         $consulting[] = ['/admin/client-updates.php', 'Client updates'];
     }
     if ($consulting !== []) {
@@ -299,6 +300,7 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         if (tylilo_admin_can($user, 'clients')) {
             $actions[] = ['/admin/clients.php', 'View clients'];
             $actions[] = ['/admin/messages.php', 'View messages', $messagesUnread ?? 0];
+            $actions[] = ['/admin/calendar.php', 'Open the calendar'];
             if (isset($clientFeedbackAction)) {
                 $actions[] = $clientFeedbackAction;
             }
