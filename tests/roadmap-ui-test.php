@@ -178,6 +178,15 @@ check(preg_match('/id="rm-row-' . (int) $left['id'] . '"[^>]* hidden/', $listPag
 check(str_contains($listPage, 'item matches “talk first”') || str_contains($listPage, 'items match “talk first”'), 'the search result count is announced');
 [, $listPage] = http('GET', '/admin/roadmap.php', $ryan);
 check(str_contains($listPage, 'class="roadmap-discuss-badge">Discuss first</span>') && str_contains($listPage, 'is-discuss'), 'a discuss-first item shows the badge');
+check(str_contains($listPage, 'aria-label="Roadmap sections"') && str_contains($listPage, 'aria-current="page">Preview'), 'the list has Preview, Pre-Launch, and Live section tabs, with Preview current');
+check(str_contains($addPage, 'id="rm-section" name="section"') && str_contains($addPage, 'id="rm-schedule-kind" name="schedule_kind"') && str_contains($addPage, 'id="rm-schedule-date"') && str_contains($addPage, 'id="rm-schedule-note"'), 'the add form has a Section field and schedule kind, date, and note');
+[$status] = http('POST', '/admin/roadmap.php', $ryan, ['csrf' => $csrf, 'action' => 'section', 'id' => (string) (int) $discussed['id'], 'section' => 'prelaunch']);
+$discussed = array_values(array_filter(tylilo_roadmap_with()['items'], static fn (array $i): bool => $i['title'] === 'Discuss this plan'))[0];
+check($status === 303 && $discussed['section'] === 'prelaunch', 'the Move control stores the new section');
+[, $prelaunchPage] = http('GET', '/admin/roadmap.php?section=prelaunch', $ryan);
+check(str_contains($prelaunchPage, 'Discuss this plan') && str_contains($prelaunchPage, 'aria-current="page">Pre-Launch'), 'moving an item shows it on the Pre-Launch tab');
+[, $previewPage] = http('GET', '/admin/roadmap.php?section=preview', $ryan);
+check(!str_contains($previewPage, 'id="rm-row-' . (int) $discussed['id'] . '"'), 'the Preview tab no longer lists the moved item');
 
 // Edit, conflict, status, archive, delete.
 $newId = (int) $new['id'];
@@ -239,9 +248,10 @@ $target = $reversed[0];
 [$status, $body] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'ready', 'id' => (string) $target, 'ready' => '1'], ['Accept: application/json']);
 $json = json_decode($body, true);
 check($status === 200 && ($json['ready'] ?? null) === true && $rankOf()[$target]['ready'] === true, 'the row checkbox marks an item ready to do next');
-[, $page] = http('GET', '/admin/roadmap.php', $sam);
+$targetSection = (string) ($rankOf()[$target]['section'] ?? 'preview');
+[, $page] = http('GET', '/admin/roadmap.php?section=' . rawurlencode($targetSection), $sam);
 check(substr_count($page, 'class="roadmap-ready-badge">') === 1 && preg_match('/class="roadmap-row is-ready(?: is-discuss)?" id="rm-row-' . preg_quote((string) $target, '/') . '"/', $page) === 1, 'a ready item shows the Ready badge');
-[, $readyPage] = http('GET', '/admin/roadmap.php?view=all&ready=1', $sam);
+[, $readyPage] = http('GET', '/admin/roadmap.php?view=all&ready=1&section=' . rawurlencode($targetSection), $sam);
 check(substr_count($readyPage, '<li class="roadmap-row') === 1, 'the ready filter lists only ready items');
 [$status] = http('POST', '/admin/roadmap.php', $sam, ['csrf' => $samCsrf, 'action' => 'ready', 'id' => (string) $target]);
 check($status === 303 && $rankOf()[$target]['ready'] === false, 'unticking the checkbox (no JavaScript) clears ready');

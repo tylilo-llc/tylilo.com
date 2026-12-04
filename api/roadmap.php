@@ -117,7 +117,8 @@ try {
         if (empty($auth['ok'])) {
             tylilo_roadmap_api_send_json($auth, $method);
         }
-        if (tylilo_roadmap_is_remote()) {
+        $lookup = tylilo_roadmap_api_file_lookup($id, $fileKey);
+        if (empty($lookup['ok']) && tylilo_roadmap_is_remote()) {
             $fetched = tylilo_roadmap_remote_fetch_file($id, $fileKey);
             if (empty($fetched['ok'])) {
                 tylilo_roadmap_api_send_json($fetched, $method);
@@ -128,7 +129,6 @@ try {
                 $method
             );
         }
-        $lookup = tylilo_roadmap_api_file_lookup($id, $fileKey);
         if (empty($lookup['ok'])) {
             tylilo_roadmap_api_send_json($lookup, $method);
         }

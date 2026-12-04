@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Admin-only files attached to a roadmap item for review.
  * Stored in the private data directory, outside the web root, like feedback files.
- * On the preview, upload and download go through the live tylilo.com API.
+ * On the preview, files are stored in the preview private data directory
+ * (roadmap-files/) and recorded in roadmap-local.json until launch.
  */
 
 if (!defined('TYLILO_BOOTSTRAPPED')) {
@@ -196,7 +197,7 @@ function tylilo_roadmap_attach_files(int $id, array $uploads, string $by): array
         return [null, ['files' => 'Choose a file to attach.']];
     }
     if (tylilo_roadmap_is_remote()) {
-        return tylilo_roadmap_remote_attach_files($id, $uploads, $by);
+        return tylilo_roadmap_local_attach_files($id, $uploads, $by);
     }
     $result = null;
     $errors = [];
@@ -257,7 +258,7 @@ function tylilo_roadmap_attach_files(int $id, array $uploads, string $by): array
 function tylilo_roadmap_remove_file(int $id, string $fileKey, string $by): array
 {
     if (tylilo_roadmap_is_remote()) {
-        return tylilo_roadmap_remote_remove_file($id, $fileKey, $by);
+        return tylilo_roadmap_local_remove_file($id, $fileKey, $by);
     }
     $result = null;
     $errors = [];

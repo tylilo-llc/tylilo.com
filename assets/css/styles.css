@@ -3541,6 +3541,66 @@ html.signal.admin .roadmap-row-actions button.roadmap-ready-save {
   text-transform: uppercase;
 }
 .roadmap-discuss-badge[hidden] { display: none; }
+.roadmap-schedule-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #5C6B80);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.roadmap-schedule-badge[hidden] { display: none; }
+.roadmap-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.roadmap-section-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line, #5C6B80);
+  border-radius: 4px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.roadmap-section-nav a[aria-current="page"] {
+  background: var(--btn2-bg);
+  color: var(--btn2-text);
+  border-color: var(--btn2-bg);
+}
+.roadmap-section-nav a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.roadmap-section-hint { margin: 0 0 16px; max-width: 48rem; }
+.roadmap-schedule {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line, #5C6B80);
+  display: grid;
+  gap: 12px;
+}
+.roadmap-schedule legend { font-weight: 700; padding: 0; }
+.roadmap-section-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.roadmap-section-form select { min-height: 44px; }
+.roadmap-section-form button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+}
 .roadmap-file-list {
   list-style: none;
   margin: 12px 0 0;
