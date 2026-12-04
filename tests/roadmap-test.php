@@ -141,6 +141,10 @@ $r = $call('GET', ['q' => 'privacy missingword'], null, $auth);
 check($r['count'] === 0, 'q requires every word to match');
 $r = $call('PATCH', ['id' => (string) $talkId], ['discuss_first' => false], $auth);
 check($r['status'] === 200 && $r['item']['discuss_first'] === false, 'PATCH can clear discuss_first');
+$r = $call('PATCH', ['id' => (string) $talkId], ['section' => 'live', 'schedule_kind' => 'scheduled', 'schedule_note' => 'After launch'], $auth);
+check($r['status'] === 200 && $r['item']['section'] === 'live' && $r['item']['schedule_kind'] === 'scheduled', 'PATCH can set section and a scheduled note');
+$r = $call('GET', ['section' => 'live'], null, $auth);
+check($r['count'] === 1 && $r['items'][0]['id'] === $talkId, 'section=live lists only that section');
 
 // Delete.
 $logged = [];

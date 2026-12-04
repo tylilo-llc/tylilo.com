@@ -176,6 +176,14 @@ $r = tylilo_roadmap_api_handle('GET', ['view' => 'all'], '', $server + ['HTTP_X_
 check($r['status'] === 200 && ($r['live'] ?? '') === 'tylilo.com' && $r['count'] === 3, 'the preview API returns the live list');
 $r = tylilo_roadmap_api_handle('PATCH', ['id' => '2'], '{"ready":true}', $server + ['HTTP_X_ROADMAP_TOKEN' => $token]);
 check($r['status'] === 200 && $r['item']['ready'] === true && $r['item']['updated_by'] === 'Assistant (API)', 'writes through the preview API land on tylilo.com');
+$r = tylilo_roadmap_api_handle('PATCH', ['id' => '2'], '{"discuss_first":true,"section":"prelaunch"}', $server + ['HTTP_X_ROADMAP_TOKEN' => $token]);
+check($r['status'] === 200 && $r['item']['discuss_first'] === true && $r['item']['section'] === 'prelaunch', 'Discuss first and section save on the preview API');
+$prodTwo = array_values(array_filter($prodData()['items'], static fn (array $i): bool => (int) $i['id'] === 2))[0];
+check(empty($prodTwo['discuss_first']) && (($prodTwo['section'] ?? 'preview') === 'preview' || empty($prodTwo['section'])), 'the live store does not receive preview-only fields');
+check(is_file($prevDir . '/roadmap-local.json'), 'preview-only fields are stored in roadmap-local.json');
+check(is_file($prevDir . '/roadmap.json') === false, 'saving preview-only fields still does not write a local roadmap.json');
+$r = tylilo_roadmap_api_handle('GET', ['id' => '2'], '', $server + ['HTTP_X_ROADMAP_TOKEN' => $token]);
+check($r['status'] === 200 && $r['item']['discuss_first'] === true && $r['item']['section'] === 'prelaunch', 'the preview API still returns the saved Discuss first and section');
 
 // Admin page over HTTP on the "preview".
 tylilo_admin_with(static function (array $data): array {

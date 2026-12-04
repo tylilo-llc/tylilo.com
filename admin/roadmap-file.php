@@ -76,8 +76,19 @@ foreach (tylilo_roadmap_with()['items'] as $row) {
     }
 }
 $found = $item !== null ? tylilo_roadmap_find_file($item, $fileKey) : null;
-if ($found === null) {
-    http_response_code(404);
-    exit;
+if ($found !== null) {
+    $send($found['file'], '', $found['path']);
 }
-$send($found['file'], '', $found['path']);
+if (tylilo_roadmap_is_remote()) {
+    $fetched = tylilo_roadmap_remote_fetch_file($id, $fileKey);
+    if (empty($fetched['ok'])) {
+        http_response_code((int) ($fetched['status'] ?? 404) ?: 404);
+        exit;
+    }
+    $send(
+        ['name' => $fetched['name'] ?? 'attachment', 'mime' => $fetched['mime'] ?? 'application/octet-stream', 'stored' => $fileKey],
+        (string) ($fetched['body'] ?? '')
+    );
+}
+http_response_code(404);
+exit;
