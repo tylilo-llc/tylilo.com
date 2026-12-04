@@ -116,6 +116,8 @@ check(str_contains($page, 'href="/admin/roadmap.php" aria-current="page"'), 'Roa
 check(str_contains($page, 'Add the starter items'), 'an empty production roadmap offers the starter import to the owner');
 check(str_contains($page, '<label for="rf-view">View</label>') && str_contains($page, '<label for="rf-status">Status</label>') && str_contains($page, '<label for="rf-area">Area</label>') && str_contains($page, '<label for="rf-sort">Sort by</label>'), 'filters have visible labels');
 check(str_contains($page, '<label for="rf-q">Search</label>') && str_contains($page, 'id="rf-q" name="q" type="search"') && str_contains($page, 'id="rf-q-count" role="status" aria-live="polite"'), 'search is labelled and announces the result count');
+$css = (string) file_get_contents($root . '/assets/css/styles.css');
+check(preg_match('/\.roadmap-row\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/', $css) === 1, 'hidden search rows stay hidden even though a row uses display: grid');
 check(str_contains($page, 'id="rm-areas"'), 'the owner can edit the area list');
 $csrf = csrf_from($page);
 
