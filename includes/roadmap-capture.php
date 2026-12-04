@@ -250,7 +250,7 @@ function tylilo_roadmap_capture_render(): void
     $js = tylilo_asset('/assets/js/roadmap-capture.js');
     echo '<link rel="stylesheet" href="' . tylilo_e($css) . '">';
     $fallback = '/admin/roadmap-capture.php?page_url=' . rawurlencode($path) . '&page_title=' . rawurlencode($pageTitle);
-    echo '<div class="roadmap-capture" data-roadmap-capture data-endpoint="/admin/roadmap-capture.php">';
+    echo '<aside class="roadmap-capture" aria-label="Add to roadmap" data-roadmap-capture data-endpoint="/admin/roadmap-capture.php">';
     echo '<a class="roadmap-capture-launcher" href="' . tylilo_e($fallback) . '" data-roadmap-capture-open aria-haspopup="dialog" aria-controls="roadmap-capture-dialog" aria-expanded="false">';
     echo '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M6 4h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4 3v-3H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     echo '<span>Add to roadmap</span></a>';
@@ -275,7 +275,7 @@ function tylilo_roadmap_capture_render(): void
     echo '<div class="roadmap-capture-actions"><button type="submit" class="btn send">Save to roadmap</button></div>';
     echo '</form>';
     echo '<div class="roadmap-capture-success" data-roadmap-capture-success hidden role="status" aria-live="polite"></div>';
-    echo '</dialog></div>';
+    echo '</dialog></aside>';
     echo '<script src="' . tylilo_e($js) . '" defer></script>';
     if (is_string($nonce) && $nonce !== '') {
         echo '<script nonce="' . tylilo_e($nonce) . '">document.documentElement.classList.add("has-roadmap-capture");</script>';

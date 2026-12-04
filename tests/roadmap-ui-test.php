@@ -111,7 +111,7 @@ $ryan = login('ryan');
 [$status, $page, $headers] = http('GET', '/admin/roadmap.php', $ryan);
 check($status === 200, 'the owner can open the roadmap');
 check(str_contains($headers['x-robots-tag'] ?? '', 'noindex'), 'the roadmap page is noindex');
-check(str_contains($page, '<h1 class="tagline">Roadmap</h1>') && substr_count($page, '<h1') === 1, 'one h1 names the page');
+check(str_contains($page, '<h1 class="tagline admin-page-title">Roadmap</h1>') && substr_count($page, '<h1') === 1, 'one h1 names the page');
 check(str_contains($page, 'href="/admin/roadmap.php" aria-current="page"'), 'Roadmap is the current menu item');
 check(str_contains($page, 'Add the starter items'), 'an empty production roadmap offers the starter import to the owner');
 check(str_contains($page, '<label for="rf-view">View</label>') && str_contains($page, '<label for="rf-status">Status</label>') && str_contains($page, '<label for="rf-area">Area</label>') && str_contains($page, '<label for="rf-sort">Sort by</label>'), 'filters have visible labels');

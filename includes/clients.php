@@ -1538,13 +1538,28 @@ function tylilo_client_nav_items(array $current): array
 
 function tylilo_client_nav_html(array $current, string $section): string
 {
+    require_once __DIR__ . '/app-nav.php';
     $unseen = $section === 'updates' ? 0 : tylilo_client_updates_unseen($current['account']);
-    $h = '<nav class="client-nav" aria-label="Client account"><ul>';
+    $h = '<nav class="client-nav client-menu-panel" id="client-menu-panel" data-app-nav-panel aria-label="Client account">';
+    $h .= '<div class="app-nav-tools"><button type="button" class="app-nav-collapse" data-app-nav-collapse aria-pressed="false" aria-expanded="true" aria-label="Collapse sidebar">';
+    $h .= tylilo_app_nav_icon('collapse') . '<span class="nav-label">Collapse sidebar</span><span class="nav-tip" aria-hidden="true">Collapse sidebar</span></button></div>';
+    $h .= '<ul>';
     foreach (tylilo_client_nav_items($current) as [$key, $href, $label]) {
-        $badge = $key === 'updates' && $unseen > 0 ? ' <span class="client-nav-badge">' . $unseen . ' new</span>' : '';
-        $h .= '<li><a href="' . $href . '"' . ($key === $section ? ' aria-current="page"' : '') . '>' . tylilo_e($label) . $badge . '</a></li>';
+        $badge = '';
+        $aria = '';
+        if ($key === 'updates' && $unseen > 0) {
+            $badge = ' <span class="client-nav-badge">' . $unseen . ' new</span>';
+            $aria = ' aria-label="' . tylilo_e($label . ', ' . $unseen . ' new') . '"';
+        }
+        $h .= '<li><a href="' . tylilo_e($href) . '"' . ($key === $section ? ' aria-current="page"' : '') . $aria . '>'
+            . tylilo_app_nav_icon($key)
+            . '<span class="nav-label">' . tylilo_e($label) . '</span>'
+            . $badge
+            . '<span class="nav-tip" aria-hidden="true">' . tylilo_e($label) . '</span></a></li>';
     }
-    $h .= '<li class="client-nav-out"><form method="post" action="/client/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_client_csrf()) . '"><button type="submit">Sign out</button></form></li>';
+    $h .= '<li class="client-nav-out"><form method="post" action="/client/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_client_csrf()) . '"><button type="submit">'
+        . tylilo_app_nav_icon('logout')
+        . '<span class="nav-label">Sign out</span><span class="nav-tip" aria-hidden="true">Sign out</span></button></form></li>';
 
     return $h . '</ul></nav>';
 }
@@ -1559,24 +1574,46 @@ function tylilo_client_layout(string $title, string $main, ?array $current = nul
     $pageCanonical = '';
     $pageRobots = 'noindex, nofollow';
     $section = tylilo_client_section((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/client/'), PHP_URL_PATH));
+    if ($current !== null) {
+        $pageNavStorage = 'tylilo-client-sidebar';
+        $pageStylesheets = ['/assets/css/app-nav.css'];
+        tylilo_client_csrf();
+    }
     require __DIR__ . '/head.php';
     echo '<body class="client-page' . ($current !== null ? ' client-signed-in' : '') . '">';
+    echo '<script nonce="' . tylilo_e($cspNonce) . '">document.documentElement.classList.add("js");</script>';
     echo '<a class="skip-link" href="#main">Skip to content</a>';
     echo '<header class="hero">';
     require __DIR__ . '/topbar.php';
     echo '</header>';
     if ($current !== null) {
-        echo '<div class="client-nav-bar"><div class="wrap client-nav-wrap">' . tylilo_client_nav_html($current, $section) . '</div></div>';
-    }
-    echo '<main id="main" tabindex="-1"><div class="wrap client-wrap' . ($section === 'calendar' ? ' client-wrap-wide' : '') . '">';
-    if ($current !== null && $section !== 'home') {
-        echo '<nav class="client-crumbs" aria-label="Breadcrumb"><ol><li><a href="/client/">Your account</a></li><li><span aria-current="page">' . tylilo_e($title) . '</span></li></ol></nav>';
+        echo '<div class="client-shell">';
+        echo '<div class="client-menu" data-app-nav data-app-nav-storage="tylilo-client-sidebar">';
+        echo '<div class="client-menu-bar">';
+        echo '<button type="button" class="client-menu-toggle" id="client-menu-toggle" data-app-nav-open aria-expanded="false" aria-controls="client-menu-panel">';
+        echo '<svg class="client-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22">';
+        echo '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+        echo '</svg> Menu</button>';
+        echo '</div>';
+        echo tylilo_client_nav_html($current, $section);
+        echo '</div>';
+        echo '<main id="main" tabindex="-1"><div class="wrap client-wrap' . ($section === 'calendar' ? ' client-wrap-wide' : '') . '">';
+        if ($section !== 'home') {
+            echo '<nav class="client-crumbs" aria-label="Breadcrumb"><ol><li><a href="/client/">Your account</a></li><li><span aria-current="page">' . tylilo_e($title) . '</span></li></ol></nav>';
+        } else {
+            echo '<p class="kicker client-kicker">Client account</p>';
+        }
+        echo '<h1 class="tagline">' . tylilo_e($title) . '</h1>';
+        echo $main;
+        echo '</div></main></div>';
+        echo '<script src="' . tylilo_e(tylilo_asset('/assets/js/app-nav.js')) . '" defer></script>';
     } else {
+        echo '<main id="main" tabindex="-1"><div class="wrap client-wrap">';
         echo '<p class="kicker client-kicker">Client account</p>';
+        echo '<h1 class="tagline">' . tylilo_e($title) . '</h1>';
+        echo $main;
+        echo '</div></main>';
     }
-    echo '<h1 class="tagline">' . tylilo_e($title) . '</h1>';
-    echo $main;
-    echo '</div></main>';
     require __DIR__ . '/footer.php';
 }
 

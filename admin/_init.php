@@ -184,7 +184,18 @@ function tylilo_admin_unread_badge(int $count, string $label): string
  */
 function tylilo_admin_menu_html(array $user, string $path): string
 {
-    $html = '';
+    require_once dirname(__DIR__) . '/includes/app-nav.php';
+    $item = static function (string $href, string $label, string $icon, bool $here, string $aria, string $badge) use ($path): string {
+        return '<a href="' . tylilo_e($href) . '"' . ($here ? ' aria-current="page"' : '') . $aria . '>'
+            . tylilo_app_nav_icon($icon)
+            . '<span class="nav-label">' . tylilo_e($label) . '</span>'
+            . $badge
+            . '<span class="nav-tip" aria-hidden="true">' . tylilo_e($label) . '</span></a>';
+    };
+    $html = '<div class="app-nav-tools">';
+    $html .= '<button type="button" class="app-nav-collapse" data-app-nav-collapse aria-pressed="false" aria-expanded="true" aria-label="Collapse sidebar">';
+    $html .= tylilo_app_nav_icon('collapse');
+    $html .= '<span class="nav-label">Collapse sidebar</span><span class="nav-tip" aria-hidden="true">Collapse sidebar</span></button></div>';
     foreach (tylilo_admin_menu_groups($user) as $group) {
         $html .= '<div class="admin-menu-group" data-group="' . tylilo_e($group['id']) . '">';
         if ($group['label'] !== '') {
@@ -194,7 +205,7 @@ function tylilo_admin_menu_html(array $user, string $path): string
             $href = (string) $link[0];
             $label = (string) $link[1];
             if (($link[2] ?? '') === 'note') {
-                $html .= '<p class="admin-menu-note">' . tylilo_e($label) . '</p>';
+                $html .= '<p class="admin-menu-note">' . tylilo_app_nav_icon('software') . '<span class="nav-label">' . tylilo_e($label) . '</span><span class="nav-tip" aria-hidden="true">' . tylilo_e($label) . '</span></p>';
                 continue;
             }
             $here = tylilo_admin_here($href, $path);
@@ -210,12 +221,12 @@ function tylilo_admin_menu_html(array $user, string $path): string
             if ($unread > 0) {
                 $aria = ' aria-label="' . tylilo_e($label . ', ' . $unread . ' unread') . '"';
             }
-            $html .= '<a href="' . tylilo_e($href) . '"' . ($here ? ' aria-current="page"' : '') . $aria . '>' . tylilo_e($label) . tylilo_admin_unread_badge($unread, $label) . '</a>';
+            $html .= $item($href, $label, $href, $here, $aria, tylilo_admin_unread_badge($unread, $label));
         }
         $html .= '</div>';
     }
     // Log out ends the menu, after the last group.
-    $html .= '<div class="admin-menu-group" data-group="account"><form method="post" action="/admin/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_admin_csrf()) . '"><button type="submit">Log out</button></form></div>';
+    $html .= '<div class="admin-menu-group" data-group="account"><form method="post" action="/admin/logout.php"><input type="hidden" name="csrf" value="' . tylilo_e(tylilo_admin_csrf()) . '"><button type="submit">' . tylilo_app_nav_icon('logout') . '<span class="nav-label">Log out</span><span class="nav-tip" aria-hidden="true">Log out</span></button></form></div>';
 
     return $html;
 }
@@ -444,6 +455,8 @@ function tylilo_admin_layout(string $title, string $main): void
     $pageDescription = 'Private admin area.';
     $pageCanonical = TYLILO_URL . '/admin/';
     $pageRobots = 'noindex, nofollow';
+    $pageNavStorage = 'tylilo-admin-sidebar';
+    $pageStylesheets = ['/assets/css/app-nav.css'];
     require dirname(__DIR__) . '/includes/head.php';
     $user = tylilo_admin_current();
     echo '<body>';
@@ -456,7 +469,7 @@ function tylilo_admin_layout(string $title, string $main): void
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
         $path = is_string($path) ? $path : '/';
         echo '<div class="admin-shell">';
-        echo '<div class="admin-menu">';
+        echo '<div class="admin-menu" data-app-nav data-app-nav-storage="tylilo-admin-sidebar">';
         echo '<div class="admin-menu-bar">';
         $menuInquiries = tylilo_admin_inquiries_unread($user);
         $menuFeedback = tylilo_admin_client_feedback_unread($user);
@@ -469,16 +482,16 @@ function tylilo_admin_layout(string $title, string $main): void
             $menuParts[] = $menuFeedback . ' unread client feedback';
         }
         $menuLabel = $menuParts !== [] ? 'Menu, ' . implode(', ', $menuParts) : 'Menu';
-        echo '<button type="button" class="admin-menu-toggle" id="admin-menu-toggle" aria-expanded="false" aria-controls="admin-menu-panel"' . ($menuUnread > 0 ? ' aria-label="' . tylilo_e($menuLabel) . '"' : '') . '>';
+        echo '<button type="button" class="admin-menu-toggle" id="admin-menu-toggle" data-app-nav-open aria-expanded="false" aria-controls="admin-menu-panel"' . ($menuUnread > 0 ? ' aria-label="' . tylilo_e($menuLabel) . '"' : '') . '>';
         echo '<svg class="admin-menu-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22">';
         echo '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
         echo '</svg> Menu' . tylilo_admin_unread_badge($menuUnread, 'Menu') . '</button>';
-        echo '<h1 class="tagline">' . tylilo_e($title) . '</h1>';
         echo '</div>';
-        echo '<nav id="admin-menu-panel" class="admin-menu-panel" aria-label="Admin">';
+        echo '<nav id="admin-menu-panel" class="admin-menu-panel" data-app-nav-panel aria-label="Admin">';
         echo tylilo_admin_menu_html($user, $path);
         echo '</nav></div>';
         echo '<main id="main" tabindex="-1"><div class="wrap">';
+        echo '<h1 class="tagline admin-page-title">' . tylilo_e($title) . '</h1>';
         echo $main;
         echo '</div></main></div>';
     } else {
@@ -508,7 +521,7 @@ function tylilo_admin_layout(string $title, string $main): void
         echo '</dialog>';
         echo '<script type="application/json" id="admin-session-data">' . json_encode($session, JSON_UNESCAPED_SLASHES) . '</script>';
         echo '<script src="' . tylilo_e(tylilo_asset('/assets/js/admin-session.js')) . '" defer></script>';
-        echo '<script src="' . tylilo_e(tylilo_asset('/assets/js/admin-menu.js')) . '" defer></script>';
+        echo '<script src="' . tylilo_e(tylilo_asset('/assets/js/app-nav.js')) . '" defer></script>';
     }
     require dirname(__DIR__) . '/includes/footer.php';
 }

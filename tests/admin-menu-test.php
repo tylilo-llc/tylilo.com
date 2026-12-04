@@ -54,21 +54,24 @@ check(is_string($ownerPage), 'the admin page renders');
 $ownerPage = (string) $ownerPage;
 
 check(str_contains($ownerPage, 'id="admin-menu-toggle"'), 'the menu control is a button');
+check(str_contains($ownerPage, 'data-app-nav-open') && str_contains($ownerPage, 'data-app-nav-panel') && str_contains($ownerPage, 'data-app-nav-collapse'), 'the sidebar has a collapse control and a mobile menu hook');
+check(str_contains($ownerPage, 'tylilo-admin-sidebar'), 'the saved sidebar state is applied before the page is drawn');
+check(str_contains($ownerPage, 'class="app-nav-icon"') && str_contains($ownerPage, 'class="nav-label">Ideas</span>') && str_contains($ownerPage, 'class="nav-tip"'), 'menu items have icons, a visible label, and a tooltip for the collapsed rail');
 check(str_contains($ownerPage, 'aria-expanded="false"'), 'the menu starts closed for scripted pages');
 check(str_contains($ownerPage, 'aria-controls="admin-menu-panel"'), 'the menu button names its panel');
 check(str_contains($ownerPage, 'Menu</button>'), 'the menu button is labeled Menu');
-check(str_contains($ownerPage, '<h1 class="tagline">Ideas</h1>'), 'the current page name sits in the header');
+check(str_contains($ownerPage, '<h1 class="tagline admin-page-title">Ideas</h1>'), 'the current page name sits in the header');
 check(str_contains($ownerPage, 'class="js"') || str_contains($ownerPage, "classList.add(\"js\")"), 'scripted pages can hide the menu until it is opened');
 check(str_contains($ownerPage, 'class="admin-shell"') && str_contains($ownerPage, 'aria-label="Admin"'), 'the admin shell includes a labeled navigation');
 check(!str_contains($ownerPage, 'class="admin-verse"'), 'the verse is not on other admin pages');
 check(str_contains($ownerPage, 'data-group="consulting"') && str_contains($ownerPage, 'data-group="software"') && str_contains($ownerPage, 'data-group="arcade"') && str_contains($ownerPage, 'data-group="site"'), 'an owner sees Consulting, Software, Arcade, and Site');
-check(str_contains($ownerPage, 'class="admin-menu-note">Coming later</p>'), 'Software shows a coming-later note when no tools exist yet');
+check(str_contains($ownerPage, 'class="admin-menu-note"') && str_contains($ownerPage, 'Coming later'), 'Software shows a coming-later note when no tools exist yet');
 check(str_contains($ownerPage, 'href="/admin/inquiries.php"'), 'an owner sees Inquiries in the menu');
 check(str_contains($ownerPage, 'href="/admin/ideas.php" aria-current="page"'), 'Ideas is the current page');
 check(!str_contains($ownerPage, 'href="/admin/notes.php" aria-current="page"'), 'Notes is not marked current on Ideas');
 check(str_contains($ownerPage, 'action="/admin/logout.php"'), 'log out still posts to the logout action');
 check(str_contains($ownerPage, 'name="csrf"'), 'log out still sends the CSRF token');
-check(str_contains($ownerPage, '>Log out</button>'), 'log out keeps its label');
+check(str_contains($ownerPage, '>Log out</span>'), 'log out keeps its label');
 
 $labels = ['Consulting', 'Site', 'Software', 'Arcade'];
 $cursor = 0;
@@ -87,7 +90,7 @@ $softwareAt = strpos($ownerPage, 'data-group="software"');
 $arcadeAt = strpos($ownerPage, 'data-group="arcade"');
 check(is_int($siteAt) && is_int($softwareAt) && is_int($arcadeAt) && $softwareAt > $siteAt && preg_match('/data-group="[a-z]+"/', substr($ownerPage, $siteAt + 1, $softwareAt - $siteAt - 1)) === 0, 'Software sits directly below Site');
 check(is_int($arcadeAt) && preg_match_all('/data-group="(consulting|site|software)"/', substr($ownerPage, $arcadeAt)) === 0, 'Arcade is the last group');
-check(strpos($ownerPage, '>Log out</button>') > strpos($ownerPage, 'href="/admin/feedback.php"'), 'Log out ends the menu, after Arcade');
+check(strpos($ownerPage, '>Log out</span>') > strpos($ownerPage, 'href="/admin/feedback.php"'), 'Log out ends the menu, after Arcade');
 
 $links = ['Home', 'Inquiries', 'Contacts', 'Roadmap', 'Users', 'Activity', 'Ideas', 'Notes', 'To-dos', 'Settings', 'Coming later', 'Games', 'Alpha/Beta', 'Scores', 'Feedback', 'Log out'];
 $cursor = strpos($ownerPage, 'id="admin-menu-panel"');
@@ -125,7 +128,7 @@ check(!str_contains($ideasMenu, '>Software</h2>') && !str_contains($ideasMenu, '
 check(!str_contains($ideasMenu, '>Users<') && !str_contains($ideasMenu, '>Activity<') && !str_contains($ideasMenu, '>Alpha/Beta<') && !str_contains($ideasMenu, '>Scores<'), 'owner and other gated links stay hidden');
 check(!str_contains($ideasMenu, '>Consulting</h2>') && !str_contains($ideasMenu, '>Inquiries<'), 'Inquiries stay hidden without the consulting permission');
 check(!str_contains($ideasMenu, 'data-group="consulting"') && !str_contains($ideasMenu, 'data-group="arcade"') && !str_contains($ideasMenu, 'data-group="software"'), 'empty groups are omitted');
-check(str_contains($ideasMenu, '>Settings<') && str_contains($ideasMenu, '>Log out</button>'), 'account links stay available');
+check(str_contains($ideasMenu, '>Settings<') && str_contains($ideasMenu, '>Log out</span>'), 'account links stay available');
 
 $plain = [
     'id' => 3,
@@ -160,7 +163,7 @@ check(!str_contains($arcadeMenu, '>Consulting</h2>') && !str_contains($arcadeMen
 check(!str_contains($arcadeMenu, 'href="/admin/contacts.php"') && !str_contains($arcadeMenu, '>Contacts<'), 'an arcade-only person does not see Contacts in the menu');
 check(str_contains($plainMenu, 'href="/admin/" aria-current="page"'), 'Home is current on the admin index');
 check(!str_contains($plainMenu, '>Arcade</h2>') && !str_contains($plainMenu, '>Consulting</h2>') && !str_contains($plainMenu, '>Software</h2>'), 'Arcade, Consulting, and Software stay hidden without those permissions');
-check(str_contains($plainMenu, '>Site</h2>') && str_contains($plainMenu, '>Settings<') && str_contains($plainMenu, '>Log out</button>'), 'a person with no section permissions still sees Site, Settings, and Log out');
+check(str_contains($plainMenu, '>Site</h2>') && str_contains($plainMenu, '>Settings<') && str_contains($plainMenu, '>Log out</span>'), 'a person with no section permissions still sees Site, Settings, and Log out');
 
 
 $dashOwner = tylilo_admin_dashboard_html([
