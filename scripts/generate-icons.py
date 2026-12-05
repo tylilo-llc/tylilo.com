@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Build Tylilo favicons from the hand-drawn T in assets/img/logo.svg.
 
-The logo file is a Pixelmator SVG with the wordmark painted inside it.
-This script isolates that painted T (it does not use a font), traces its
-outline, and draws the mark in white on navy #0A3161.
+The logo file is a Pixelmator SVG with the wordmark painted inside it
+(the same artwork as resources/Tylilo-Logo/Tylilo-Logo-Small.png, at a
+higher resolution). This script isolates that painted T (it does not use
+a font), traces its outline, and draws the mark in white on navy #0A3161.
+Do not move, rename, or write to Tylilo-Logo-Small.png.
 
 Run from the repository root:
 
@@ -269,15 +271,21 @@ def main() -> None:
         tab_images.append(image)
     save_ico(tab_images, ROOT / "favicon.ico")
 
+    # "any" purpose (tabs, unmasked PWA icons): modest padding, full square.
     for size, name in ((192, "favicon-192.png"), (512, "favicon-512.png")):
+        rasterize(points, mask.size, size, TAB_PAD, rounded=False).save(IMG / name, format="PNG", optimize=True)
+
+    # Maskable (Android adaptive): T stays inside the 80% safe-zone circle.
+    for size, name in ((192, "favicon-192-maskable.png"), (512, "favicon-512-maskable.png")):
         rasterize(points, mask.size, size, MASK_PAD, rounded=False).save(IMG / name, format="PNG", optimize=True)
 
-    rasterize(points, mask.size, 180, MASK_PAD, rounded=False).save(IMG / "apple-touch-icon.png", format="PNG", optimize=True)
+    # iOS applies its own rounded-rect mask; use the tighter pad so the T is not tiny.
+    rasterize(points, mask.size, 180, TAB_PAD, rounded=False).save(IMG / "apple-touch-icon.png", format="PNG", optimize=True)
 
     # Large master used while checking the trace. Not part of the site set.
     rasterize(points, mask.size, 512, TAB_PAD, rounded=True).save("/tmp/favicon-rounded-512.png", format="PNG")
     mask.save("/tmp/t-mask.png")
-    print("Wrote favicon.svg, png sizes, apple-touch-icon, and favicon.ico")
+    print("Wrote favicon.svg, png sizes, apple-touch-icon, maskable icons, and favicon.ico")
 
 
 if __name__ == "__main__":
