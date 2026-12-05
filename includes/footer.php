@@ -37,9 +37,6 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
         <a href="/#software">Software</a>
         <a href="/#about">About</a>
         <a href="/#contact">Contact</a>
-<?php if (!defined('TYLILO_CLIENT_VIEW')): ?>
-        <a href="/arcade/"<?php if (($pageCanonical ?? '') === TYLILO_URL . '/arcade/'): ?> aria-current="page"<?php endif; ?>>UDLR Arcade</a>
-<?php endif; ?>
       </nav>
       <nav aria-label="Company">
         <p class="footer-label">Company</p>
@@ -64,9 +61,6 @@ tylilo_roadmap_capture_render();
 ?>
 <?php if (!empty($tyliloMessagesPanel)): ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/messages.js')) ?>" defer></script>
-<?php endif; ?>
-<?php if (!empty($pageA2hs)): ?>
-  <script src="<?= tylilo_e(tylilo_asset('/assets/js/a2hs.js')) ?>" defer></script>
 <?php endif; ?>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/theme.js')) ?>" defer></script>
   <script src="<?= tylilo_e(tylilo_asset('/assets/js/form.js')) ?>" defer></script>

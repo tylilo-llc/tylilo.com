@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Help center content (/help). Written for clients and visitors, from what
  * the client side of the site actually does today. Admin-only tools are not
  * covered, and neither are the Arcade or UDLR (clients have no Arcade access
- * and UDLR is moving to its own site).
+ * and UDLR has its own site, udlr.games).
  *
  * Rules (see AGENTS.md, Help center):
  *   - Refresh this file every 10 merged updates during preview, and with

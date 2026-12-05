@@ -60,9 +60,6 @@ function tylilo_admin_menu_groups(array $user): array
         $site[] = ['/admin/users.php', 'Users'];
         $site[] = ['/admin/activity.php', 'Activity'];
     }
-    if (tylilo_admin_can($user, 'ideas')) {
-        $site[] = ['/admin/ideas.php', 'Ideas'];
-    }
     if (tylilo_admin_can($user, 'notes')) {
         $site[] = ['/admin/notes.php', 'Notes'];
         $site[] = ['/admin/todos.php', 'To-dos'];
@@ -81,18 +78,11 @@ function tylilo_admin_menu_groups(array $user): array
         $groups[] = ['id' => 'software', 'label' => 'Software', 'links' => [['', 'Coming later', 'note']], 'logout' => false];
     }
 
+    // The games moved to udlr.games (roadmap #68, #91). Only the saved scores
+    // stay here, until UDLR Site says they can go too.
     $arcade = [];
-    if (tylilo_admin_is_owner($user)) {
-        $arcade[] = ['/admin/games.php', 'Games'];
-    }
-    if (tylilo_admin_can($user, 'beta')) {
-        $arcade[] = ['/admin/beta/', 'Alpha/Beta'];
-    }
     if (tylilo_admin_can($user, 'leaderboards')) {
         $arcade[] = ['/admin/scores.php', 'Scores'];
-    }
-    if (tylilo_admin_can($user, 'feedback')) {
-        $arcade[] = ['/admin/feedback.php', 'Feedback'];
     }
     if ($arcade !== []) {
         $groups[] = ['id' => 'arcade', 'label' => 'Arcade', 'links' => $arcade, 'logout' => false];
@@ -321,7 +311,6 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
     } elseif ($id === 'arcade') {
         $scores = 0;
         $latest = '';
-        $feedback = 0;
         try {
             if (tylilo_admin_can($user, 'leaderboards')) {
                 require_once dirname(__DIR__) . '/includes/scores.php';
@@ -342,10 +331,6 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
                     }
                 }
             }
-            if (tylilo_admin_can($user, 'feedback')) {
-                $data = tylilo_admin_with(static fn (array $stored): array => $stored);
-                $feedback = count($data['feedback'] ?? []);
-            }
         } catch (Throwable $e) {
             $scores = 0;
         }
@@ -355,35 +340,10 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
                 : '<p>' . $scores . ' ' . ($scores === 1 ? 'score' : 'scores') . ' on file' . ($latest !== '' ? '. Latest: ' . tylilo_e($latest) : '') . '.</p>';
             $actions[] = ['/admin/scores.php', 'View scores'];
         }
-        if (tylilo_admin_can($user, 'feedback')) {
-            $body .= '<p>' . ($feedback === 0 ? 'No feedback yet.' : ($feedback === 1 ? '1 feedback item.' : $feedback . ' feedback items.')) . '</p>';
-            $actions[] = ['/admin/feedback.php', 'View feedback'];
-        }
-        if (tylilo_admin_can($user, 'beta')) {
-            $actions[] = ['/admin/beta/', 'Open Alpha/Beta'];
-        }
         if ($body === '') {
             $body = '<p>Arcade tools you can use are in the menu.</p>';
         }
     } elseif ($id === 'site') {
-        $open = 0;
-        $total = 0;
-        try {
-            if (tylilo_admin_can($user, 'ideas')) {
-                $data = tylilo_admin_with(static fn (array $stored): array => $stored);
-                foreach ($data['ideas'] ?? [] as $idea) {
-                    if (!is_array($idea)) {
-                        continue;
-                    }
-                    $total++;
-                    if ((string) ($idea['status'] ?? '') !== 'published') {
-                        $open++;
-                    }
-                }
-            }
-        } catch (Throwable $e) {
-            $open = 0;
-        }
         if (tylilo_admin_can($user, 'roadmap')) {
             $active = 0;
             $waiting = 0;
@@ -403,10 +363,6 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
             }
             $body .= $active < 0 ? '<p>The live roadmap could not be loaded right now.</p>' : '<p>' . ($active === 0 ? 'No active roadmap items' : ($active === 1 ? '1 active roadmap item' : $active . ' active roadmap items')) . ($waiting > 0 ? ', ' . $waiting . ' waiting on Ryan' : '') . '.</p>';
             $actions[] = ['/admin/roadmap.php', 'Open roadmap'];
-        }
-        if (tylilo_admin_can($user, 'ideas')) {
-            $body .= '<p>' . ($open === 0 ? 'No open ideas' : ($open === 1 ? '1 open idea' : $open . ' open ideas')) . ($total > 0 ? ' (' . $total . ' in total)' : '') . '.</p>';
-            $actions[] = ['/admin/ideas.php', 'View ideas'];
         }
         if (tylilo_admin_is_owner($user)) {
             $actions[] = ['/admin/users.php', 'Manage users'];

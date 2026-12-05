@@ -57,14 +57,58 @@ if (is_file($root . '/inquiry.php')) {
 }
 
 check(str_contains($router, "header('Location: /#contact', true, 301)"), 'the local router redirects /contact to the homepage contact section');
-check(
-    str_contains($router, "header('Location: /arcade/' . \$gameSlash[1] . '/' . \$querySuffix(), true, 301)"),
-    'the local router adds a trailing slash to arcade game URLs'
-);
-check(
-    str_contains($router, "header('Location: /arcade/' . \$gameIndex[1] . '/' . \$querySuffix(), true, 301)"),
-    'the local router redirects game index.html URLs to the folder URL'
-);
+
+// UDLR moved to udlr.games (roadmap #68, #91). The same rules as the live site.
+check(str_contains($htaccess, 'RewriteRule ^arcade/migrate(/|$) - [L]'), '/arcade/migrate/ is exempt from the UDLR redirects');
+check(str_contains($htaccess, 'RewriteRule ^arcade/?$ https://udlr.games/ [R=301,L,QSA]'), '/arcade/ redirects to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]'), 'the four live games redirect to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]'), 'the Alpha games redirect to udlr.games/alpha/');
+check(str_contains($htaccess, 'RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/ [R=301,L,QSD]') && str_contains($htaccess, 'https://udlr.games/alpha/%1/'), 'early.php redirects to the Alpha section, by game when it names one');
+check(!str_contains($htaccess, 'arcade/early.php?game='), 'nothing rewrites to early.php any more');
+check(is_file($root . '/arcade/migrate/index.html') && !is_file($root . '/arcade/early.php') && !is_file($root . '/arcade/index.php') && !is_dir($root . '/beta'), 'the migrate page stays and the game files are gone');
+check(str_contains((string) file_get_contents($root . '/arcade/crash-cars/.htaccess'), 'https://udlr.games/alpha/crash-cars/'), 'the Crash Cars folder keeps its own redirect');
+$sock = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+$port = $sock !== false ? (int) substr((string) stream_socket_get_name($sock, false), strrpos((string) stream_socket_get_name($sock, false), ':') + 1) : 0;
+if ($sock !== false) {
+    fclose($sock);
+}
+$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, $root . '/router.php'], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, $root);
+$up = false;
+for ($i = 0; $i < 50 && !$up; $i++) {
+    $c = @fsockopen('127.0.0.1', $port, $e1, $e2, 0.2);
+    if ($c !== false) {
+        fclose($c);
+        $up = true;
+    } else {
+        usleep(100000);
+    }
+}
+$ctx = stream_context_create(['http' => ['follow_location' => 0, 'ignore_errors' => true, 'timeout' => 5]]);
+foreach (['/arcade/' => 'https://udlr.games/', '/arcade/solitaire/' => 'https://udlr.games/solitaire/', '/arcade/jumpy-jumperton/' => 'https://udlr.games/alpha/jumpy-jumperton/', '/arcade/early.php?game=crash-cars' => 'https://udlr.games/alpha/crash-cars/', '/arcade/early.php' => 'https://udlr.games/alpha/', '/admin/ideas.php' => 'https://udlr.games/admin/ideas/', '/admin/feedback.php' => 'https://udlr.games/admin/feedback/'] as $uri => $to) {
+    $location = '';
+    $status = '';
+    if ($up) {
+        @file_get_contents('http://127.0.0.1:' . $port . $uri, false, $ctx);
+        foreach ($http_response_header ?? [] as $line) {
+            if (str_starts_with($line, 'HTTP/')) {
+                $status = $line;
+            }
+            if (stripos($line, 'Location:') === 0) {
+                $location = trim(substr($line, 9));
+            }
+        }
+    }
+    check($up && str_contains($status, '301') && $location === $to, 'the local router redirects ' . $uri . ' to ' . $to);
+}
+$migrate = $up ? (string) @file_get_contents('http://127.0.0.1:' . $port . '/arcade/migrate/', false, $ctx) : '';
+check(str_contains($migrate, 'Move your saved game data'), 'the local router still serves /arcade/migrate/');
+if (is_resource($server)) {
+    proc_terminate($server);
+    proc_close($server);
+}
+check(!str_contains($htaccess, 'RewriteRule ^admin/idea-image') && !str_contains($htaccess, 'RewriteRule ^admin/feedback-file'), 'the idea image and feedback file helpers are not redirected away');
+check(is_file($root . '/admin/idea-image.php') && is_file($root . '/admin/feedback-file.php'), 'the idea image and feedback file helpers are kept');
+check(!str_contains($router, 'arcade/early.php') || str_contains($router, "'/arcade/early.php'"), 'the local router does not serve early.php');
 
 echo "\n{$checks} checks, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

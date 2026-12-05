@@ -9,7 +9,6 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 
 require_once __DIR__ . '/turnstile.php';
 require_once __DIR__ . '/admin-access.php';
-require_once __DIR__ . '/beta.php';
 require_once __DIR__ . '/feedback-files.php';
 
 function tylilo_admin_boot(): void
@@ -293,53 +292,9 @@ function tylilo_admin_next_id(array $rows): int
 
 function tylilo_admin_seed(array $data): array
 {
-    if ($data['versions'] !== []) {
-        return $data;
-    }
-    $now = time();
-    // No seed rows: the four live games moved to udlr.games (roadmap #68), and the
-    // Alpha/Beta games are tracked in the Alpha/Beta tab, not here.
-    $seed = [];
-    foreach ($seed as $row) {
-        $data['versions'][] = [
-            'id' => tylilo_admin_next_id($data['versions']),
-            'slug' => $row[0],
-            'version' => $row[1],
-            'released_on' => $row[2],
-            'md5' => $row[3],
-            'notes' => $row[4],
-            'created_at' => $now,
-        ];
-    }
-
+    // No seed rows. The Arcade moved to udlr.games (roadmap #68). Stored version
+    // history, ideas and feedback stay in the data, just not shown here.
     return $data;
-}
-
-function tylilo_admin_game_slugs(): array
-{
-    require_once __DIR__ . '/beta-arcade.php';
-    $dir = dirname(__DIR__) . '/arcade';
-    $slugs = [];
-    if (is_dir($dir)) {
-        foreach (scandir($dir) ?: [] as $name) {
-            if ($name === '' || $name[0] === '.') {
-                continue;
-            }
-            if (is_file($dir . '/' . $name . '/index.html')) {
-                $slugs[] = $name;
-            }
-        }
-    }
-    $data = tylilo_admin_with(static fn (array $stored): array => $stored);
-    foreach ($data['versions'] as $row) {
-        $slugs[] = (string) $row['slug'];
-    }
-    // Games that moved to udlr.games are no longer listed here. Their stored
-    // version history is kept in the data, just not shown.
-    $slugs = array_values(array_diff(array_unique($slugs), tylilo_arcade_released_slugs()));
-    sort($slugs);
-
-    return $slugs;
 }
 
 function tylilo_admin_ip_hash(string $ip): string

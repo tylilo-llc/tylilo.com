@@ -7,7 +7,7 @@ require __DIR__ . '/includes/bootstrap.php';
 /**
  * HOMEPAGE COPY
  * -------------
- * Consulting comes first. Software is second. The UDLR Arcade lives in the footer only.
+ * Consulting comes first. Software is second.
  * Testimonials are the array in includes/testimonials.php. Leave it empty
  * until a real quote exists. Messages go to TYLILO_CONTACT_EMAIL in config.php.
  * That address is not shown on the page.

@@ -1,6 +1,6 @@
 # Tylilo on HostM / Apache.
-# index.php wins when a folder has one (the arcade list). Game folders
-# only have index.html, and that file must still be served.
+# index.php wins when a folder has one. Otherwise index.html is served
+# (the /arcade/migrate/ handoff page).
 DirectoryIndex index.php index.html
 
 Options -Indexes -MultiViews
@@ -20,9 +20,22 @@ AddDefaultCharset UTF-8
   RewriteCond %{HTTP_HOST} ^www\. [NC,OR]
   RewriteCond %{HTTPS} !=on
   RewriteRule ^ https://tylilo.com%{REQUEST_URI} [R=301,L]
-  # The four live UDLR games moved to udlr.games. Same rule as the live site
-  # (PR #126); the Alpha slugs and early.php stay here.
-  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.html)?/?$ https://udlr.games/$1/ [R=301,L,QSA]
+  # UDLR games have moved to udlr.games. Keep the saved-progress handoff
+  # page on tylilo.com. Alpha slugs and early.php go to the login-gated
+  # Alpha section; live game slugs go to the public arcade.
+  RewriteRule ^arcade/migrate(/|$) - [L]
+  RewriteCond %{QUERY_STRING} (?:^|&)game=(crash-cars|jumpy-jumperton|starbase-defender)(?:&|$)
+  RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/%1/ [R=301,L,QSD]
+  RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/ [R=301,L,QSD]
+  RewriteRule ^arcade/?$ https://udlr.games/ [R=301,L,QSA]
+  RewriteRule ^arcade/index\.(html|php)$ https://udlr.games/ [R=301,L,QSA]
+  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]
+  RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]
+  # Game ideas and game feedback now live in the udlr.games admin.
+  # To-dos, consulting, and the rest of this admin stay here. Attachment
+  # helpers (idea-image.php, feedback-file.php) stay so existing files remain readable.
+  RewriteRule ^admin/ideas\.php$ https://udlr.games/admin/ideas/ [R=301,L,QSA]
+  RewriteRule ^admin/feedback\.php$ https://udlr.games/admin/feedback/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -85,15 +98,11 @@ AddDefaultCharset UTF-8
   RewriteRule ^contact/?$ /#contact [R=301,L,NE]
   # Public game URL is /arcade/<slug>/. The game file itself is not edited.
   RewriteRule ^arcade/([a-z0-9-]+)/index\.html$ /arcade/$1/ [R=301,L]
-  # Early-game folders are not under /arcade/, so the directory slash rule misses them.
+  # Old game addresses without the trailing slash.
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^arcade/([a-z0-9-]+)$ /arcade/$1/ [R=301,L]
-  # Alpha/Beta games are gated by arcade/early.php so Show/Hide applies
-  # without a redeploy. Keep this slug list in sync with
-  # tylilo_arcade_released_slugs() (the four games that moved to udlr.games;
-  # they are redirected above and must never reach early.php).
-  RewriteCond %{REQUEST_URI} !^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/|$)
-  RewriteRule ^arcade/([a-z0-9-]+)/(index\.html)?$ arcade/early.php?game=$1 [L,QSA]
+  # /arcade/migrate/ is the udlr.games saved-progress handoff page. It is
+  # exempted from every rule above and below by the first Arcade rule.
   # Any other directory works with or without a trailing slash.
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteCond %{REQUEST_URI} !/$

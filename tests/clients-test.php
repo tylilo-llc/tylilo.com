@@ -335,10 +335,10 @@ check(str_contains($body, 'Arcade isn’t part of client accounts') && str_conta
 check($s === 403, 'a client session cannot post scores');
 // Basic auth users keep full access.
 [$s, $body] = http('GET', '/', [], [], $basic);
-check($s === 200 && str_contains($body, 'href="/arcade/"'), 'Basic auth users still see the Arcade link');
-[$s] = http('GET', '/arcade/', [], [], $basic);
-check($s === 200, 'Basic auth users can still open the Arcade');
-[$s] = http('GET', '/arcade/', $client, [], $basic);
+check($s === 200 && !str_contains($body, 'href="/arcade') && !str_contains($body, 'UDLR Arcade'), 'Basic auth users see no Arcade link either: the Arcade moved to udlr.games');
+[$s] = http('GET', '/privacy', [], [], $basic);
+check($s === 200, 'Basic auth users can still open public pages');
+[$s] = http('GET', '/privacy', $client, [], $basic);
 check($s === 200, 'Basic auth wins over a client cookie (ryan and client logins keep full access)');
 [$s, $body] = http('GET', '/admin/clients.php', $client + $ryanJar);
 check($s === 403 && !str_contains($body, 'Add client'), 'a client cookie plus an admin session cookie still cannot open the admin without Basic auth');
@@ -479,8 +479,6 @@ check(str_contains($body, 'All client feedback is marked read') && !str_contains
 http('POST', '/admin/client-feedback.php', $ryanJar, ['csrf' => csrf_from($body), 'action' => 'done', 'id' => (string) $fb2], $basic);
 [$s, $body] = http('GET', '/client/feedback.php', $client);
 check(str_contains($body, 'Marked done by Tylilo'), 'the client sees when their feedback is marked done');
-[$s, $body] = http('GET', '/admin/feedback.php', $ryanJar, [], $basic);
-check(str_contains($body, 'href="/admin/client-feedback.php"'), 'the game feedback inbox points to client feedback');
 
 // The client edits and deletes their own feedback.
 [$s, $body] = http('GET', '/client/feedback.php?edit=' . $fb2, $client);

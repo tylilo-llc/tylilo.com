@@ -42,7 +42,6 @@ function tylilo_notify_events(): array
         'contact' => ['label' => 'New contact message', 'hint' => 'Someone sends the contact form or a message from the Contact Tylilo, LLC panel (the message itself is in the consulting inbox and admin Messages).', 'permission' => 'inquiries.view', 'default' => true],
         'client_setup' => ['label' => 'Client set up their account', 'hint' => 'A client accepts their invite and chooses a username and password.', 'permission' => 'clients', 'default' => false],
         'client_optout' => ['label' => 'Client turned off update emails', 'hint' => 'A client turns off client-area update emails.', 'permission' => 'clients', 'default' => false],
-        'game_feedback' => ['label' => 'New game feedback', 'hint' => 'A team member adds Arcade game feedback in admin.', 'permission' => 'feedback', 'default' => false],
         'roadmap_item' => ['label' => 'New roadmap item from someone else', 'hint' => 'Someone else, or the assistant through the API, adds a roadmap item here.', 'permission' => 'roadmap', 'default' => false],
         'lockout' => ['label' => 'Sign-in lockouts (security)', 'hint' => 'Too many failed sign-ins lock the admin or client sign-in for 15 minutes.', 'permission' => 'owner', 'default' => false],
     ];
@@ -453,17 +452,6 @@ function tylilo_notify_client_optout(int $clientId, string $label): void
         'tags' => ['no_bell'],
         'priority' => 2,
     ]);
-}
-
-function tylilo_notify_game_feedback(int $byUserId, string $byName, string $game, string $type): void
-{
-    tylilo_notify('game_feedback', [
-        'title' => 'New game feedback',
-        'message' => tylilo_notify_clip($byName, 40) . ' added ' . tylilo_notify_clip($type, 30) . ' feedback for ' . tylilo_notify_clip($game, 50) . '.',
-        'path' => '/admin/feedback.php',
-        'tags' => ['joystick'],
-        'priority' => 3,
-    ], $byUserId);
 }
 
 function tylilo_notify_roadmap_item(array $item, string $by, int $byUserId = 0): void

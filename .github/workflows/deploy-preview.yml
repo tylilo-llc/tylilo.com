@@ -926,7 +926,7 @@ jobs:
 
           cfg=$(mktemp)
           printf 'machine preview.tylilo.com\nlogin ryan\npassword %s\n' "${PREVIEW_PASSWORD}" > "$cfg"
-          for path in / /inquiry /terms /privacy /accessibility /help /help/messages /arcade/; do
+          for path in / /inquiry /terms /privacy /accessibility /help /help/messages; do
             code_p=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code}' \
               --connect-timeout 20 --max-time 30 "https://preview.tylilo.com${path}" || true)
             echo "preview.tylilo.com${path} with the preview login: HTTP ${code_p}"
@@ -936,6 +936,11 @@ jobs:
               exit 1
             fi
           done
+
+          # The Arcade moved to udlr.games, so /arcade/ is a 301 now, not a page.
+          arcade_redirect=$(curl -k --silent --show-error --netrc-file "$cfg" --output /dev/null --write-out '%{http_code} %{redirect_url}' \
+            --connect-timeout 20 --max-time 30 "https://preview.tylilo.com/arcade/" || true)
+          echo "preview.tylilo.com/arcade/ (expected a 301 to udlr.games): ${arcade_redirect}"
 
           token_file="${RUNNER_TEMP}/inquiry-selftest-token"
           if [ ! -s "$token_file" ]; then

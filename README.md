@@ -26,7 +26,7 @@ The contact form needs PHP, so opening the files directly from Finder or File Ex
 
 ## Edit the homepage text
 
-The public site uses the Signal design: a dark bar and hero, a light page, and a dark footer. The homepage leads with business consultation, then software development. The Arcade is a side note, not the focus.
+The public site uses the Signal design: a dark bar and hero, a light page, and a dark footer. The homepage leads with business consultation, then software development.
 
 The browser title stays **Tylilo**. The search description is `$pageDescription` in `index.php`.
 
@@ -60,8 +60,8 @@ Nothing secret is stored in this repository.
 index.php                 Homepage
 accessibility.php         Accessibility statement
 privacy.php               Privacy policy
-arcade/index.php          Arcade list (one PHP array of cards)
-arcade/<slug>/index.html  One self-contained game, dropped in unchanged
+arcade/migrate/index.html Saved-data handoff page for players moving to udlr.games
+arcade/crash-cars/.htaccess  Redirect only (the folder had its own rewrite)
 404.php                   Missing-page page
 contact.php               Form handler
 config.php                Email, site name, year
@@ -93,13 +93,16 @@ A significant change, especially one that touches forms, cookies, storage, analy
 
 The full rules and the pre-merge checklist (axe or pa11y, Lighthouse accessibility and SEO, keyboard-only use, both themes, 200% zoom, and a privacy-page check) are in [AGENTS.md](AGENTS.md).
 
-## Arcade
+## Arcade (moved to udlr.games)
 
-The four live games (Solitaire, Red Rain, Pop Spiral and Jungle Rescue) moved to udlr.games and were removed from the preview (roadmap #68). Their old `/arcade/<slug>/` addresses redirect there. What remains under `arcade/`: the Alpha/Beta game folder `crash-cars/`, `early.php` (the gate that shows or hides Alpha/Beta games), and `index.php`, a short page that points to udlr.games and lists any Alpha/Beta game that is shown. Game files from their maintainers are served unchanged. Every game opens in the same tab. See the Arcade section of [AGENTS.md](AGENTS.md).
+The UDLR Arcade lives at https://udlr.games/ and is no longer part of this site (roadmap #68, #91). All the old addresses 301 to udlr.games from `/.htaccess` (and `router.php` for local use), the same rules as the live site (PRs #126, #128, #129, #130):
 
-The shared leaderboard is `/api/scores.php`. The games at udlr.games, and the Alpha/Beta builds, call the API. The exact request and response shapes, board ids, and limits are in [AGENTS.md](AGENTS.md). Scores are stored outside the web root when the host allows it (`tylilo-data/` beside the site), otherwise in `data/`, which is not served and is excluded from the FTP deploy. The site stores the chosen name, score, game, board, and time. It stores a hash of the network address for rate limiting, not the address. `/privacy` describes that.
+- `/arcade/` and `/arcade/index.html` go to the udlr.games home page.
+- The four live games (`solitaire`, `red-rain`, `pop-spiral`, `jungle-rescue`) go to `https://udlr.games/<slug>/`.
+- The Alpha games (`crash-cars`, `jumpy-jumperton`, `starbase-defender`) and `arcade/early.php` go to `https://udlr.games/alpha/...`.
+- `/admin/ideas.php` and `/admin/feedback.php` go to `https://udlr.games/admin/ideas/` and `/admin/feedback/`.
 
-The homepage has an Arcade tile between About and Contact. It opens this page in the same tab. The footer links to Arcade as well.
+Kept on purpose until UDLR Site says otherwise: `/arcade/migrate/` (a page that copies a player's saved game data from this browser to udlr.games, exempt from every redirect), `/api/scores.php` with the score data and the admin Scores page (never delete LOGAN's 187,100 score), `admin/idea-image.php` and `admin/feedback-file.php`, and all stored game ideas and feedback. See the Arcade section of [AGENTS.md](AGENTS.md).
 
 ## OTRadio
 

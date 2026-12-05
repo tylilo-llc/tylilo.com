@@ -101,7 +101,7 @@ function tylilo_e(string $value): string
 
 /**
  * Local asset URL with a file-mtime query so a changed file is a new URL.
- * Covers stylesheets, scripts, and images such as the arcade tile art.
+ * Covers stylesheets, scripts, and images such as logos and icons.
  * Returning visitors otherwise keep the old file for days.
  */
 function tylilo_asset(string $webPath): string
