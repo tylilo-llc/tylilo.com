@@ -74,7 +74,8 @@ function tylilo_help_categories(): array
                         . '<li><strong>Account home</strong>: cards that link to each part of your account.</li>'
                         . '<li><strong>What’s new</strong>: recent changes. A small badge shows how many you have not seen yet.</li>'
                         . '<li><strong>Feedback</strong>: comments about the site. It appears when feedback is turned on for your account.</li>'
-                        . '<li><strong>Your details</strong>: what we hold for your account, and where you change your password.</li>'
+                        . '<li><strong>Account settings</strong>: change your name, phone, email, company, or password.</li>'
+                        . '<li><strong>Ask us</strong>: send a question or an account request. Our team sees it as an open item, and no email address is shown.</li>'
                         . '<li><strong>Browse the preview site</strong>: shown only while the new site is in preview.</li>'
                         . '<li><strong>Sign out</strong>.</li>'
                         . '</ul>'
@@ -116,14 +117,14 @@ function tylilo_help_categories(): array
                 [
                     'id' => 'change-your-password',
                     'title' => 'Change your password',
-                    'summary' => 'Do it any time from Your details.',
+                    'summary' => 'Do it any time from Account settings.',
                     'keywords' => 'change update new password security current',
                     'body' => '<ol>'
-                        . '<li>Open <strong>Your details</strong> from the menu.</li>'
+                        . '<li>Open <strong>Account settings</strong> from the menu.</li>'
                         . '<li>Under <strong>Change your password</strong>, enter your current password, then the new one twice. The new password needs at least 12 characters.</li>'
                         . '<li>Choose <strong>Save new password</strong>.</li>'
                         . '</ol>'
-                        . '<p>Saving signs out your other devices. You stay signed in on this one.</p>',
+                        . '<p>Saving signs out your other devices and renews this sign-in. You stay signed in on this one.</p>',
                 ],
                 [
                     'id' => 'how-long-you-stay-signed-in',
@@ -153,15 +154,23 @@ function tylilo_help_categories(): array
                     'title' => 'Account home',
                     'summary' => 'Cards that link to each part of your account.',
                     'keywords' => 'home dashboard welcome cards start page',
-                    'body' => '<p>Account home greets you by name and shows a card for each part of your account: <strong>What’s new</strong> with the latest change, <strong>Feedback</strong> when it is turned on for you, <strong>Your details</strong>, <strong>Help center</strong>, and, during the preview, <strong>Browse the preview site</strong>.</p>',
+                    'body' => '<p>Account home greets you by name and shows a card for each part of your account: <strong>What’s new</strong> with the latest change, <strong>Feedback</strong> when it is turned on for you, <strong>Account settings</strong>, <strong>Ask us</strong>, <strong>Help center</strong>, and, during the preview, <strong>Browse the preview site</strong>.</p>',
                 ],
                 [
                     'id' => 'your-details',
-                    'title' => 'Your details',
-                    'summary' => 'What we hold for your account, and how to change it.',
-                    'keywords' => 'profile settings name email phone username company details change close account',
-                    'body' => '<p>The <strong>Your details</strong> page lists the client and company, your name, username, email address, phone number, and the time of your last sign-in. A detail we do not have shows as “Not given”.</p>'
-                        . '<p>You change your password on this page. To change any other detail, or to close your account, email <a href="mailto:ryan@tylilo.com">ryan@tylilo.com</a>. <a href="/help/privacy-and-accessibility#see-correct-delete">Seeing, correcting, or deleting your information</a> is explained in the privacy section of this help center.</p>',
+                    'title' => 'Account settings',
+                    'summary' => 'Change the details we hold for your account, and your password.',
+                    'keywords' => 'profile settings name email phone username company details change close account account settings',
+                    'body' => '<p>The <strong>Account settings</strong> page lists the official client name and your username, which only Tylilo, LLC can change. You can update your name, phone, email, and company, and you can change your password. A detail we do not have shows as “Not given”.</p>'
+                        . '<p>To change your username or official client name, or to close your account, use <a href="/client/request.php">Ask us</a>. Tylilo, LLC sees your request as an open item. That form does not show an email address. <a href="/help/privacy-and-accessibility#see-correct-delete">Seeing, correcting, or deleting your information</a> is also explained in the privacy section of this help center.</p>',
+                ],
+                [
+                    'id' => 'ask-us',
+                    'title' => 'Ask us',
+                    'summary' => 'Send a question or an account request without seeing an email address.',
+                    'keywords' => 'ask us request contact form question account change help no email',
+                    'body' => '<p><strong>Ask us</strong> is a request form in your account. Choose whether it is an account change, a question, or something else, then write your request. Tylilo, LLC sees it as an open action item and can mark it resolved. You can follow the status of your own requests on that page.</p>'
+                        . '<p>The form does not show an email address. Use it for username or official client name changes, closing the account, and other questions you do not want to put in <a href="/help/messages">Messages</a>.</p>',
                 ],
                 [
                     'id' => 'whats-new',
@@ -494,7 +503,7 @@ function tylilo_help_categories(): array
                     'title' => 'My invite link doesn’t work',
                     'summary' => 'Invite links work once and expire after 7 days.',
                     'keywords' => 'invite link expired used invalid cannot be used new invite setup',
-                    'body' => '<p>If the page says “This invite link can’t be used,” the link was already used or is more than 7 days old. If you already set up your account, <a href="/client/">sign in</a>. If not, email <a href="mailto:ryan@tylilo.com">ryan@tylilo.com</a> and we will send a new invite.</p>',
+                    'body' => '<p>If the page says “This invite link can’t be used,” the link was already used or is more than 7 days old. If you already set up your account, <a href="/client/">sign in</a>. If not, use the <a href="/#contact">contact form</a> and we will send a new invite.</p>',
                 ],
                 [
                     'id' => 'reset-email-missing',

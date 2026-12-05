@@ -89,6 +89,7 @@ function tylilo_clients_blank(): array
         'history' => [],
         'feedback' => [],
         'updates' => [],
+        'requests' => [],
         'settings' => [],
         'keys' => [],
     ];
@@ -115,7 +116,7 @@ function tylilo_clients_with(callable $change): array
         $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
         $data = is_array($data) ? $data : [];
         $data += tylilo_clients_blank();
-        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history', 'feedback', 'updates', 'settings'] as $key) {
+        foreach (['clients', 'accounts', 'tokens', 'sessions', 'attempts', 'history', 'feedback', 'updates', 'requests', 'settings'] as $key) {
             if (!is_array($data[$key])) {
                 $data[$key] = [];
             }
@@ -714,6 +715,8 @@ function tylilo_client_delete(int $id, array $actor): bool
         if ($done) {
             require_once __DIR__ . '/client-feedback.php';
             tylilo_client_feedback_delete_for_client($data, $id);
+            require_once __DIR__ . '/client-requests.php';
+            tylilo_client_request_delete_for_client($data, $id);
         }
 
         return $data;
@@ -1250,9 +1253,9 @@ function tylilo_client_change_password(array $current, string $old, string $new,
         $errors['new_password'] = $pwError;
     }
     $accountId = (int) $current['account']['id'];
-    $keep = (string) ($current['session']['hash'] ?? '');
     $ok = false;
-    tylilo_clients_with(static function (array $data) use ($accountId, $keep, $old, $new, $ip, $now, &$errors, &$ok): array {
+    $rotatedToken = '';
+    tylilo_clients_with(static function (array $data) use ($accountId, $old, $new, $ip, $now, &$errors, &$ok, &$rotatedToken): array {
         foreach ($data['accounts'] as $i => $account) {
             if ((int) $account['id'] !== $accountId) {
                 continue;
@@ -1280,18 +1283,126 @@ function tylilo_client_change_password(array $current, string $old, string $new,
             }
             $data['accounts'][$i]['password_hash'] = password_hash($new, PASSWORD_DEFAULT);
             $data['accounts'][$i]['password_changed_at'] = $now;
-            $data['sessions'] = array_values(array_filter($data['sessions'], static fn (array $s): bool => (int) ($s['account_id'] ?? 0) !== $accountId || hash_equals((string) $s['hash'], $keep)));
-            tylilo_client_history_add($data, (int) $account['client_id'], ['username' => 'client:' . (string) ($account['username'] ?? '')], 'client-password', 'The client changed their password (other sessions signed out)');
+            $rotatedToken = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+            $data['sessions'] = array_values(array_filter($data['sessions'], static fn (array $s): bool => (int) ($s['account_id'] ?? 0) !== $accountId));
+            $data['sessions'][] = [
+                'hash' => tylilo_client_session_hash($rotatedToken),
+                'account_id' => $accountId,
+                'created_at' => $now,
+                'last_seen' => $now,
+                'csrf' => bin2hex(random_bytes(32)),
+            ];
+            tylilo_client_history_add($data, (int) $account['client_id'], ['username' => 'client:' . (string) ($account['username'] ?? '')], 'client-password', 'The client changed their password (other sessions signed out, this session renewed)');
             $ok = true;
         }
 
         return $data;
     });
     if ($ok) {
+        if ($rotatedToken !== '') {
+            tylilo_client_set_cookie(TYLILO_CLIENT_COOKIE, $rotatedToken, 0);
+        }
         tylilo_client_activity(0, 'client:' . (string) ($current['account']['username'] ?? ''), 'client-password', 'Client #' . (int) $current['client']['id'] . ' changed their password');
     }
 
     return ['ok' => $ok, 'errors' => $errors];
+}
+
+/**
+ * A signed-in client updates their own contact details: name, phone,
+ * contact email, and company. Username and the official client name
+ * are not changed here.
+ *
+ * @param array<string, mixed> $current from tylilo_client_current()
+ * @param array<string, string> $in
+ * @return array{ok: bool, errors: array<string, string>, changed: list<string>}
+ */
+function tylilo_client_update_own(array $current, array $in, ?int $now = null): array
+{
+    $now ??= time();
+    $line = static function (string $key, int $max) use ($in): string {
+        $v = $in[$key] ?? '';
+        $v = is_string($v) ? trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\r"], "\n", $v)) ?? '') : '';
+        $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $v) ?? '';
+
+        return mb_substr($v, 0, $max);
+    };
+    $clean = [
+        'contact_name' => $line('contact_name', 120),
+        'email' => tylilo_client_email_key($line('email', 254)),
+        'phone' => $line('phone', 40),
+        'company' => $line('company', 120),
+    ];
+    $errors = [];
+    if ($clean['contact_name'] === '') {
+        $errors['contact_name'] = 'Enter your name.';
+    }
+    if ($clean['email'] === '' || filter_var($clean['email'], FILTER_VALIDATE_EMAIL) === false) {
+        $errors['email'] = 'Enter a valid email address.';
+    }
+    if ($clean['phone'] !== '' && preg_match('/^[0-9+().\-\s]{7,40}$/', $clean['phone']) !== 1) {
+        $errors['phone'] = 'Use digits, spaces, and + ( ) - . only for the phone number.';
+    }
+    if ($errors !== []) {
+        return ['ok' => false, 'errors' => $errors, 'changed' => []];
+    }
+
+    $accountId = (int) $current['account']['id'];
+    $clientId = (int) $current['client']['id'];
+    $changed = [];
+    $error = '';
+    tylilo_clients_with(static function (array $data) use ($accountId, $clientId, $clean, $now, &$changed, &$error): array {
+        $ai = null;
+        $ci = null;
+        foreach ($data['accounts'] as $i => $account) {
+            if ((int) $account['id'] === $accountId) {
+                $ai = $i;
+            } elseif ((string) ($account['email_key'] ?? '') === $clean['email'] && (int) ($account['client_id'] ?? 0) !== $clientId) {
+                $error = 'That email already belongs to another client.';
+
+                return $data;
+            }
+        }
+        foreach ($data['clients'] as $i => $client) {
+            if ((int) $client['id'] === $clientId) {
+                $ci = $i;
+            }
+        }
+        if ($ai === null || $ci === null) {
+            $error = 'Your account was not found.';
+
+            return $data;
+        }
+        $labels = ['contact_name' => 'name', 'email' => 'email', 'phone' => 'phone'];
+        foreach ($labels as $key => $label) {
+            if ((string) ($data['accounts'][$ai][$key] ?? '') !== $clean[$key]) {
+                $changed[] = $label;
+                $data['accounts'][$ai][$key] = $clean[$key];
+            }
+        }
+        $data['accounts'][$ai]['email_key'] = $clean['email'];
+        if ((string) ($data['clients'][$ci]['company'] ?? '') !== $clean['company']) {
+            $changed[] = 'company';
+            $data['clients'][$ci]['company'] = $clean['company'];
+        }
+        if ($changed === []) {
+            return $data;
+        }
+        $username = (string) ($data['accounts'][$ai]['username'] ?? '');
+        $data['clients'][$ci]['updated_at'] = $now;
+        $data['clients'][$ci]['updated_by'] = 'client:' . $username;
+        tylilo_client_history_add($data, $clientId, ['username' => 'client:' . $username], 'client-self-edit', 'The client changed their ' . implode(', ', $changed));
+
+        return $data;
+    });
+    if ($error !== '') {
+        return ['ok' => false, 'errors' => ['email' => $error], 'changed' => []];
+    }
+    if ($changed !== []) {
+        tylilo_client_activity(0, 'client:' . (string) ($current['account']['username'] ?? ''), 'client-self-edit', 'Client #' . $clientId . ' changed their ' . implode(', ', $changed));
+    }
+
+    return ['ok' => true, 'errors' => [], 'changed' => $changed];
 }
 
 /* ---------- CSRF for client pages ---------- */
@@ -1478,6 +1589,7 @@ function tylilo_client_section(string $path): string
         str_starts_with($path, '/client/calendar') => 'calendar',
         str_starts_with($path, '/client/feedback') => 'feedback',
         str_starts_with($path, '/client/account') => 'account',
+        str_starts_with($path, '/client/request') => 'request',
         default => '',
     };
 }
@@ -1528,7 +1640,8 @@ function tylilo_client_nav_items(array $current): array
     if (tylilo_client_feedback_open_for($current)) {
         $items[] = ['feedback', '/client/feedback.php', 'Feedback'];
     }
-    $items[] = ['account', '/client/account.php', 'Your details'];
+    $items[] = ['account', '/client/account.php', 'Account settings'];
+    $items[] = ['request', '/client/request.php', 'Ask us'];
     if (tylilo_is_preview()) {
         $items[] = ['site', '/', 'Browse the preview site'];
     }

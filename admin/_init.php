@@ -44,6 +44,7 @@ function tylilo_admin_menu_groups(array $user): array
         if (tylilo_admin_client_feedback_shown()) {
             $consulting[] = ['/admin/client-feedback.php', 'Client feedback'];
         }
+        $consulting[] = ['/admin/client-requests.php', 'Client requests'];
         $consulting[] = ['/admin/messages.php', 'Messages'];
         $consulting[] = ['/admin/calendar.php', 'Calendar'];
         $consulting[] = ['/admin/client-updates.php', 'Client updates'];
@@ -146,6 +147,21 @@ function tylilo_admin_messages_unread(array $user): int
 }
 
 /** The Client feedback page shows while feedback is on (preview) or while items remain. */
+
+function tylilo_admin_client_requests_open(array $user): int
+{
+    if (!tylilo_admin_can($user, 'clients')) {
+        return 0;
+    }
+    try {
+        require_once dirname(__DIR__) . '/includes/client-requests.php';
+
+        return tylilo_client_request_open_count();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
 function tylilo_admin_client_feedback_shown(): bool
 {
     try {
@@ -207,6 +223,8 @@ function tylilo_admin_menu_html(array $user, string $path): string
                 $unread = tylilo_admin_client_feedback_unread($user);
             } elseif ($href === '/admin/messages.php') {
                 $unread = tylilo_admin_messages_unread($user);
+            } elseif ($href === '/admin/client-requests.php') {
+                $unread = tylilo_admin_client_requests_open($user);
             }
             if ($unread > 0) {
                 $aria = ' aria-label="' . tylilo_e($label . ', ' . $unread . ' unread') . '"';
@@ -293,6 +311,9 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
             }
             $messagesUnread = tylilo_admin_messages_unread($user);
             $body .= '<p>' . ($messagesUnread === 0 ? 'No unread messages.' : ($messagesUnread === 1 ? '1 unread message conversation.' : $messagesUnread . ' unread message conversations.')) . '</p>';
+            $requestsOpen = tylilo_admin_client_requests_open($user);
+            $body .= '<p>' . ($requestsOpen === 0 ? 'No open client requests.' : ($requestsOpen === 1 ? '1 open client request.' : $requestsOpen . ' open client requests.')) . '</p>';
+            $clientRequestsAction = ['/admin/client-requests.php', 'View client requests', $requestsOpen];
         }
         if (tylilo_admin_can($user, 'contacts.view')) {
             $body .= '<p>' . ($people === 0 ? 'No contact profiles yet.' : ($people === 1 ? '1 person in Contacts.' : $people . ' people in Contacts.')) . '</p>';
@@ -301,6 +322,9 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         if (tylilo_admin_can($user, 'clients')) {
             $actions[] = ['/admin/clients.php', 'View clients'];
             $actions[] = ['/admin/messages.php', 'View messages', $messagesUnread ?? 0];
+            if (isset($clientRequestsAction)) {
+                $actions[] = $clientRequestsAction;
+            }
             $actions[] = ['/admin/calendar.php', 'Open the calendar'];
             if (isset($clientFeedbackAction)) {
                 $actions[] = $clientFeedbackAction;
@@ -386,7 +410,7 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         $body = '<p>Nothing to report yet.</p>';
     }
     $html = '<article class="card admin-dash-card" data-dash="' . tylilo_e($id) . '">';
-    $consultingUnread = $id === 'consulting' ? tylilo_admin_inquiries_unread($user) + tylilo_admin_client_feedback_unread($user) : 0;
+    $consultingUnread = $id === 'consulting' ? tylilo_admin_inquiries_unread($user) + tylilo_admin_client_feedback_unread($user) + tylilo_admin_client_requests_open($user) : 0;
     $html .= '<h2>' . tylilo_e($title) . tylilo_admin_unread_badge($consultingUnread, $title) . '</h2>' . $body;
     if ($actions !== []) {
         $html .= '<p class="admin-dash-actions">';
@@ -429,13 +453,17 @@ function tylilo_admin_layout(string $title, string $main): void
         echo '<div class="admin-menu-bar">';
         $menuInquiries = tylilo_admin_inquiries_unread($user);
         $menuFeedback = tylilo_admin_client_feedback_unread($user);
-        $menuUnread = $menuInquiries + $menuFeedback;
+        $menuRequests = tylilo_admin_client_requests_open($user);
+        $menuUnread = $menuInquiries + $menuFeedback + $menuRequests;
         $menuParts = [];
         if ($menuInquiries > 0) {
             $menuParts[] = $menuInquiries . ' unread ' . ($menuInquiries === 1 ? 'inquiry' : 'inquiries');
         }
         if ($menuFeedback > 0) {
             $menuParts[] = $menuFeedback . ' unread client feedback';
+        }
+        if ($menuRequests > 0) {
+            $menuParts[] = $menuRequests . ' open ' . ($menuRequests === 1 ? 'client request' : 'client requests');
         }
         $menuLabel = $menuParts !== [] ? 'Menu, ' . implode(', ', $menuParts) : 'Menu';
         echo '<button type="button" class="admin-menu-toggle" id="admin-menu-toggle" data-app-nav-open aria-expanded="false" aria-controls="admin-menu-panel"' . ($menuUnread > 0 ? ' aria-label="' . tylilo_e($menuLabel) . '"' : '') . '>';

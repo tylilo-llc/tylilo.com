@@ -262,7 +262,7 @@ function tylilo_client_feedback_create(array $current, array $clean, array $atta
             return $data;
         }
         if ($total >= TYLILO_CLIENT_FEEDBACK_PER_CLIENT) {
-            $error = 'Your account has reached its feedback limit. Please email us instead.';
+            $error = 'Your account has reached its feedback limit. Please send a request instead.';
 
             return $data;
         }
