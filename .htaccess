@@ -63,7 +63,8 @@ AddDefaultCharset UTF-8
   # Alpha/Beta games are gated by arcade/early.php so Show/Hide applies
   # without a redeploy. Keep this slug list in sync with
   # tylilo_arcade_released_slugs().
-  RewriteCond %{REQUEST_URI} !^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/|$)
+  # /arcade/migrate/ is the udlr.games saved-progress handoff page, not a game.
+  RewriteCond %{REQUEST_URI} !^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue|migrate)(/|$)
   RewriteRule ^arcade/([a-z0-9-]+)/(index\.html)?$ arcade/early.php?game=$1 [L,QSA]
   # /arcade/red-rain and /arcade/solitaire work with or without a slash.
   RewriteCond %{REQUEST_FILENAME} -d
