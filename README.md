@@ -78,10 +78,10 @@ sitemap.xml               Pages search engines should list
 .htaccess                 404 page, caching, and blocked private files
 .github/workflows/        Deploy to HostM
 router.php                Local preview only
-scripts/generate-icons.py Rebuild favicons from the round logo
+scripts/generate-icons.py Rebuild favicons from the wordmark’s hand-drawn T
 ```
 
-`assets/img/logo-round.webp` is the badge in the hero. `assets/img/logo.svg` is the wide wordmark, ready for later pages. Nunito’s license is `assets/fonts/OFL.txt`. The player ships its own Nunito files; the same license is copied to `otradio/assets/fonts/OFL.txt`.
+`assets/img/logo-round.webp` is the badge in the hero. `assets/img/logo.svg` is the wide wordmark, ready for later pages. The tab and home-screen icons are the hand-drawn T from that wordmark, white on navy `#0A3161`. Rebuild them with `python3 scripts/generate-icons.py`. `resources/Tylilo-Logo/Tylilo-Logo-Small.png` is the same mark at a smaller size; do not move, rename, or edit it (it is used in Ryan’s email signature). Nunito’s license is `assets/fonts/OFL.txt`. The player ships its own Nunito files; the same license is copied to `otradio/assets/fonts/OFL.txt`.
 
 To add another page, copy the top of `index.php` (the bootstrap and head includes), reuse `includes/topbar.php` inside `<header class="hero">`, and end with `includes/footer.php`. Give the page its own title, description, and canonical URL, and add it to `sitemap.xml`. Set `$pageStylesheets` to an array of stylesheet URLs before including the head when a page needs its own CSS.
 
