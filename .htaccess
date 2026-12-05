@@ -31,6 +31,11 @@ AddDefaultCharset UTF-8
   RewriteRule ^arcade/index\.(html|php)$ https://udlr.games/ [R=301,L,QSA]
   RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]
   RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]
+  # Game ideas and game feedback now live in the udlr.games admin.
+  # To-dos, consulting, and the rest of this admin stay here. Attachment
+  # helpers (idea-image.php, feedback-file.php) stay so existing files remain readable.
+  RewriteRule ^admin/ideas\.php$ https://udlr.games/admin/ideas/ [R=301,L,QSA]
+  RewriteRule ^admin/feedback\.php$ https://udlr.games/admin/feedback/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
