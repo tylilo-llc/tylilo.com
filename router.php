@@ -51,6 +51,11 @@ if ($uri === '/otradio/index.php' && TYLILO_OTRADIO_ENABLED) {
     header('Location: /otradio/', true, 301);
     exit;
 }
+// The four live games moved to udlr.games (same rule as /.htaccess).
+if (preg_match('#^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(?:/index\.html)?/?$#', $uri, $movedGame) === 1) {
+    header('Location: https://udlr.games/' . $movedGame[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
 if (preg_match('#^/arcade/([a-z0-9-]+)/index\.html$#', $uri, $gameIndex) === 1) {
     header('Location: /arcade/' . $gameIndex[1] . '/' . $querySuffix(), true, 301);
     exit;

@@ -20,6 +20,9 @@ AddDefaultCharset UTF-8
   RewriteCond %{HTTP_HOST} ^www\. [NC,OR]
   RewriteCond %{HTTPS} !=on
   RewriteRule ^ https://tylilo.com%{REQUEST_URI} [R=301,L]
+  # The four live UDLR games moved to udlr.games. Same rule as the live site
+  # (PR #126); the Alpha slugs and early.php stay here.
+  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.html)?/?$ https://udlr.games/$1/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -87,10 +90,11 @@ AddDefaultCharset UTF-8
   RewriteRule ^arcade/([a-z0-9-]+)$ /arcade/$1/ [R=301,L]
   # Alpha/Beta games are gated by arcade/early.php so Show/Hide applies
   # without a redeploy. Keep this slug list in sync with
-  # tylilo_arcade_released_slugs().
+  # tylilo_arcade_released_slugs() (the four games that moved to udlr.games;
+  # they are redirected above and must never reach early.php).
   RewriteCond %{REQUEST_URI} !^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/|$)
   RewriteRule ^arcade/([a-z0-9-]+)/(index\.html)?$ arcade/early.php?game=$1 [L,QSA]
-  # /arcade/red-rain and /arcade/solitaire work with or without a slash.
+  # Any other directory works with or without a trailing slash.
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteCond %{REQUEST_URI} !/$
   RewriteRule ^(.+)$ /$1/ [R=301,L]

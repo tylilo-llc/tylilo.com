@@ -33,13 +33,11 @@ The homepage Testimonials section reads `tylilo_testimonials()` in `includes/tes
 
 ## Arcade
 
-Each game is one folder, `/arcade/<slug>/index.html`. The list on `/arcade/` is the `$games` array in `arcade/index.php`: title, one-line description, path, and cover art. Adding a game is one new entry, in the order it should appear, plus `arcade/<slug>/cover-400.webp` and `arcade/<slug>/cover-800.webp`. The tile name is the accessible text, so the artwork stays decorative (`alt=""`).
+**Partial UDLR removal (roadmap #68, preview, Dec 5, 2026).** Solitaire, Red Rain, Pop Spiral and Jungle Rescue moved to udlr.games (UDLR Site confirmed the live 301s on Dec 5, 2026, 7:51 AM ET). They were removed from the preview: their folders, tiles, sitemap entries and admin version lists. Their old addresses (`/arcade/<slug>/`, with or without `index.html`) 301 to `https://udlr.games/<slug>/` from `/.htaccess` and `router.php`, the same rule as the live site (PR #126). `tylilo_arcade_released_slugs()` still lists the four slugs so they never reach `early.php` and are left out of the admin game lists.
 
-Every game opens in the same tab. Do not add `target="_blank"`, a new-window hint, or a window icon to a game link. The homepage Arcade tile also opens `/arcade/` in the same tab. Speculation rules prefetch `a.game-tile` and do not prerender those links, so a game’s audio and loop do not start in the background.
+Still here until UDLR Site says they can go: the Alpha/Beta games (`crash-cars`, `jumpy-jumperton`, `starbase-defender`) and `arcade/early.php`; `/api/scores.php`, the score data and the admin Scores page (never delete LOGAN's 187,100 score); the `udlr-scores-export-once` branch. `/arcade/` is now a short page that points to udlr.games, with the Alpha/Beta Games section below it when a game is shown. The live site's `/arcade/migrate/` saved-data handoff page and its `/arcade/` root redirect (PRs #115, #125, #126) are on `main`, not on the preview. Carry them over when the preview is merged; do not add the `/arcade/` root redirect to the preview while the Alpha games are listed there.
 
-Each tile has a Top scores button in the article, after the link, not inside it. It loads `/api/scores.php` and shows that game’s boards. The button’s accessible name includes the game title.
-
-Game files come from their own maintainers. Drop the new `index.html` in unchanged. Do not edit it in this repo. Games may keep settings and high scores in the browser’s local storage and must not load outside resources. When a game stores something new, or starts submitting to the leaderboard, describe it on `/privacy` and update the effective date if the policy text changes.
+Game files come from their own maintainers. Games may keep settings in the browser's local storage and must not load outside resources. When a game stores something new, or starts submitting to the leaderboard, describe it on `/privacy` and update the effective date if the policy text changes.
 
 ## Leaderboard API
 
