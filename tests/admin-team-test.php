@@ -100,8 +100,8 @@ file_put_contents($dir . '/bad.txt', '<?php echo 1;');
 check(tylilo_admin_idea_image_extension($dir . '/bad.txt', 12) === '', 'a text file is not an allowed idea picture');
 check(tylilo_admin_idea_image_extension($path, 3000000) === '', 'a picture over 2 MB is rejected');
 
-$version = tylilo_admin_current_game_version('pop-spiral');
-check($version === '0.2.6', 'feedback can read the current Pop Spiral version');
+check(tylilo_admin_current_game_version('pop-spiral') === '', 'a game that moved to udlr.games has no version here');
+check(!array_intersect(['solitaire', 'red-rain', 'pop-spiral', 'jungle-rescue'], tylilo_admin_game_slugs()), 'the admin game lists no longer include the four games that moved to udlr.games');
 
 $hash = tylilo_admin_hash_password('correct horse battery staple');
 check(str_starts_with($hash, '$argon2id$') || str_starts_with($hash, '$2y$'), 'passwords use argon2id or bcrypt');

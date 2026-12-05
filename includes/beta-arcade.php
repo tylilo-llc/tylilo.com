@@ -17,8 +17,10 @@ const TYLILO_ARCADE_RELEASED_SLUGS = ['solitaire', 'red-rain', 'pop-spiral', 'ju
 const TYLILO_BETA_ARCADE_DEFAULT_VISIBLE = ['crash-cars'];
 
 /**
- * Released Arcade games stay static files. Keep this list in sync with
- * the exclusion in /.htaccess and router.php.
+ * The four live games moved to udlr.games (roadmap #68, Dec 5, 2026). Their
+ * old addresses redirect there, and they must never be treated as Alpha/Beta
+ * games or reach early.php. Keep this list in sync with the exclusion and the
+ * redirect in /.htaccess and router.php.
  *
  * @return list<string>
  */

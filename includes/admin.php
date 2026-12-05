@@ -297,19 +297,9 @@ function tylilo_admin_seed(array $data): array
         return $data;
     }
     $now = time();
-    $seed = [
-        ['solitaire', '1.1.5', '2026-11-21', '076cbe377db1d332f23e3d895c6b79b7', 'Update Solitaire to 1.1.5.'],
-        ['solitaire', '1.1.3', '2026-11-21', '6d9dfcddf6931bfa29d81349fd9fcc18', 'Use rounded Arcade tiles and write Tylilo, LLC.'],
-        ['solitaire', '1.1.2', '2026-11-21', '9c5e8368ca46326b9f246c87570c85fa', 'Add an Arcade with Solitaire, Red Rain, and Pop Spiral.'],
-        ['red-rain', '2.2.4', '2026-11-21', 'd6e4c40c9618f45eac980d09ba541e19', 'Update Red Rain to 2.2.4.'],
-        ['red-rain', '2.2.2', '2026-11-21', 'd22f1cadfed10b9826e26af2fda1572b', 'Update Red Rain to 2.2.2.'],
-        ['red-rain', '2.2.1', '2026-11-21', '68b0b01064c45697ac3ddb18b0f55e7d', 'Use rounded Arcade tiles and write Tylilo, LLC.'],
-        ['red-rain', '2.2', '2026-11-21', 'ed8262fbd655c88ef319f2a8383e39c0', 'Add an Arcade with Solitaire, Red Rain, and Pop Spiral.'],
-        ['pop-spiral', '0.2.1', '2026-11-21', 'a34993035f1db78210488bf387b83441', 'Cache-bust local assets and ship Pop Spiral 0.2.1.'],
-        ['pop-spiral', '0.2.0', '2026-11-21', 'f1ac5b0dac2943f51bf7190016b3b011', 'Add an Arcade with Solitaire, Red Rain, and Pop Spiral.'],
-        ['jungle-rescue', '2.14', '2026-11-21', '0247818561223ad096e64a6780cd4fcd', 'Update Jungle Rescue to 2.14.'],
-        ['jungle-rescue', '2.12', '2026-11-21', '2fcf34dd1b56ba9f071f7074e24f63d1', 'Add Jungle Rescue to the arcade.'],
-    ];
+    // No seed rows: the four live games moved to udlr.games (roadmap #68), and the
+    // Alpha/Beta games are tracked in the Alpha/Beta tab, not here.
+    $seed = [];
     foreach ($seed as $row) {
         $data['versions'][] = [
             'id' => tylilo_admin_next_id($data['versions']),
@@ -327,6 +317,7 @@ function tylilo_admin_seed(array $data): array
 
 function tylilo_admin_game_slugs(): array
 {
+    require_once __DIR__ . '/beta-arcade.php';
     $dir = dirname(__DIR__) . '/arcade';
     $slugs = [];
     if (is_dir($dir)) {
@@ -343,7 +334,9 @@ function tylilo_admin_game_slugs(): array
     foreach ($data['versions'] as $row) {
         $slugs[] = (string) $row['slug'];
     }
-    $slugs = array_values(array_unique($slugs));
+    // Games that moved to udlr.games are no longer listed here. Their stored
+    // version history is kept in the data, just not shown.
+    $slugs = array_values(array_diff(array_unique($slugs), tylilo_arcade_released_slugs()));
     sort($slugs);
 
     return $slugs;

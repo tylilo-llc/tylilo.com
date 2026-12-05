@@ -7,76 +7,28 @@ require_once __DIR__ . '/../includes/beta-arcade.php';
 header('Cache-Control: no-store, private');
 
 /**
- * ARCADE GAMES
- * ------------
- * One entry is one tile, in the order shown on the page.
- * Add a game with one entry here plus arcade/<slug>/cover-400.webp
- * and arcade/<slug>/cover-800.webp.
- * The game file is arcade/<slug>/index.html. Another maintainer owns
- * that file; drop a new version in unchanged. Do not edit it here.
- * Artwork is decorative: the tile name is the accessible text.
- * Games open in the same tab. Do not add target="_blank".
- * The Top scores button sits after the link, inside the
- * article, and is not part of the link. Its data-game value is the
- * leaderboard slug in includes/scores.php.
+ * UDLR ARCADE (partial removal, roadmap #68, Dec 5, 2026)
+ * -------------------------------------------------------
+ * The four live games (Solitaire, Red Rain, Pop Spiral, Jungle Rescue)
+ * moved to udlr.games and are no longer part of this site. Their old
+ * addresses redirect there (see /.htaccess). What stays here until UDLR
+ * Site says otherwise: the Alpha/Beta games below, early.php, and the
+ * shared leaderboard API (/api/scores.php).
  *
  * ALPHA/BETA GAMES
- * Listed in a section below the main tiles when at least one is
- * marked visible in admin. These builds have no box art, favicon,
- * or UDLR splash, so the tile is plain text: the name, a short
- * description, and a Beta or Alpha badge. Visibility is stored in
- * the private data dir and takes effect immediately. Do not add
- * them to sitemap.xml for now. Games still open in the same tab.
+ * Listed in a section below the intro when at least one is marked visible
+ * in admin. These builds have no box art, favicon, or UDLR splash, so the
+ * tile is plain text: the name, a short description, and a Beta or Alpha
+ * badge. Visibility is stored in the private data dir and takes effect
+ * immediately. Do not add them to sitemap.xml for now. Games still open in
+ * the same tab.
  */
-$games = [
-    [
-        'title' => 'Solitaire',
-        'description' => 'Classic Klondike solitaire.',
-        'href' => '/arcade/solitaire/',
-        'art' => '/arcade/solitaire/cover-400.webp',
-        'art2x' => '/arcade/solitaire/cover-800.webp',
-    ],
-    [
-        'title' => 'Red Rain',
-        'description' => 'A missile-defense arcade game, playable on desktop and touch.',
-        'href' => '/arcade/red-rain/',
-        'art' => '/arcade/red-rain/cover-400.webp',
-        'art2x' => '/arcade/red-rain/cover-800.webp',
-    ],
-    [
-        'title' => 'Pop Spiral',
-        'description' => 'An original marble-shooter puzzle.',
-        'href' => '/arcade/pop-spiral/',
-        'art' => '/arcade/pop-spiral/cover-400.webp',
-        'art2x' => '/arcade/pop-spiral/cover-800.webp',
-    ],
-    [
-        'title' => 'Jungle Rescue',
-        'description' => 'A commando rescue run through the jungle.',
-        'href' => '/arcade/jungle-rescue/',
-        'art' => '/arcade/jungle-rescue/cover-400.webp',
-        'art2x' => '/arcade/jungle-rescue/cover-800.webp',
-    ],
-];
-
 $earlyGames = tylilo_arcade_visible_early_games();
 
 $pageTitle = 'UDLR Arcade — Tylilo, LLC';
-$pageDescription = 'The UDLR Arcade is a side project of browser games from Tylilo, LLC, including Solitaire, Red Rain, Pop Spiral, and Jungle Rescue.';
+$pageDescription = 'The UDLR Arcade is a side project of browser games from Tylilo, LLC. The finished games now live at udlr.games, and early builds are tested here.';
 $pageCanonical = TYLILO_URL . '/arcade/';
-$pageImage = '/assets/img/og-arcade.jpg';
-$pageImageAlt = 'The UDLR Arcade: a neon ARCADE sign over a montage of Solitaire, Red Rain, Pop Spiral, and Jungle Rescue box art';
 $pageRobots = 'index, follow';
-
-$gameParts = [];
-foreach ($games as $game) {
-    $gameParts[] = [
-        '@type' => 'VideoGame',
-        'name' => $game['title'],
-        'description' => $game['description'],
-        'url' => TYLILO_URL . $game['href'],
-    ];
-}
 
 require __DIR__ . '/../includes/head.php';
 ?>
@@ -103,33 +55,10 @@ require __DIR__ . '/../includes/head.php';
         <h1>UDLR Arcade</h1>
         <p>The UDLR Arcade is a side project I build with my sons.</p>
       </div>
-      <div class="arcade-grid">
-<?php foreach ($games as $index => $game): ?>
-<?php
-    $gameSlug = basename(trim((string) (parse_url($game['href'], PHP_URL_PATH) ?? ''), '/'));
-    $scoresId = 'scores-' . $gameSlug;
-    $aboveFold = $index < 3;
-?>
-        <article class="game-slot">
-          <a class="game-tile" href="<?= tylilo_e($game['href']) ?>">
-            <span class="game-tile-art">
-              <img src="<?= tylilo_e(tylilo_asset($game['art'])) ?>" srcset="<?= tylilo_e(tylilo_asset($game['art'])) ?> 400w, <?= tylilo_e(tylilo_asset($game['art2x'])) ?> 800w" sizes="200px" alt="" width="200" height="150" decoding="async"<?= $aboveFold ? '' : ' loading="lazy"' ?><?= $index === 0 ? ' fetchpriority="high"' : '' ?>>
-            </span>
-            <span class="game-tile-name"><?= tylilo_e($game['title']) ?></span>
-            <span class="visually-hidden"><?= tylilo_e($game['description']) ?></span>
-          </a>
-          <div class="score-panel">
-            <button class="score-toggle" type="button" aria-expanded="false" aria-controls="<?= tylilo_e($scoresId) ?>" data-game="<?= tylilo_e($gameSlug) ?>">
-              Top scores<span class="visually-hidden"> for <?= tylilo_e($game['title']) ?></span>
-            </button>
-            <div class="score-body" id="<?= tylilo_e($scoresId) ?>" role="region" aria-label="Top scores for <?= tylilo_e($game['title']) ?>" hidden>
-              <p class="score-status visually-hidden" role="status"></p>
-              <div class="score-results"></div>
-            </div>
-          </div>
-        </article>
-<?php endforeach; ?>
-      </div>
+      <section class="card about-card arcade-moved" aria-labelledby="arcade-moved-heading">
+        <h2 id="arcade-moved-heading">The games have a new home</h2>
+        <p>The finished UDLR games now live at <a href="https://udlr.games/" rel="noopener">udlr.games</a>. Early builds of new games are still tested here and appear below when one is open to try.</p>
+      </section>
 <?php if ($earlyGames !== []): ?>
       <section class="arcade-alpha" aria-labelledby="arcade-alpha-heading">
         <h2 id="arcade-alpha-heading">Alpha/Beta Games</h2>
@@ -161,9 +90,7 @@ require __DIR__ . '/../includes/head.php';
             'name' => TYLILO_SITE_NAME,
             'url' => TYLILO_URL . '/',
         ],
-        'hasPart' => $gameParts,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?>
   </script>
-  <script src="<?= tylilo_e(tylilo_asset('/assets/js/scores.js')) ?>" defer></script>
 <?php $pageA2hs = true; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
