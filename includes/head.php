@@ -61,7 +61,7 @@ if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client
   <meta name="apple-mobile-web-app-title" content="Tylilo">
 <?php else: ?>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="UDLR Arcade">
+  <meta name="apple-mobile-web-app-title" content="Tylilo">
   <link rel="manifest" href="/site.webmanifest">
 <?php endif; ?>
   <script nonce="<?= $nonce ?>">
@@ -103,7 +103,6 @@ if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client
         "and": [
           {"href_matches": "/*"},
           {"not": {"href_matches": "/contact.php*"}},
-          {"not": {"selector_matches": "a.game-tile"}},
           {"not": {"selector_matches": "a[target=_blank]"}}
         ]
       },
@@ -112,8 +111,7 @@ if (function_exists('tylilo_request_is_client_page') && tylilo_request_is_client
     "prefetch": [{
       "where": {
         "or": [
-          {"href_matches": "/contact.php*"},
-          {"selector_matches": "a.game-tile"}
+          {"href_matches": "/contact.php*"}
         ]
       },
       "eagerness": "moderate"

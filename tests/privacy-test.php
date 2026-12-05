@@ -25,7 +25,7 @@ require $root . '/privacy.php';
 $html = (string) ob_get_clean();
 $text = html_entity_decode(strip_tags($html), ENT_QUOTES);
 
-check(str_contains($text, 'Effective date: December 4, 2026') && str_contains($text, 'Last updated: December 4, 2026'), 'shows an effective date and a last-updated date');
+check(str_contains($text, 'Effective date: December 5, 2026') && str_contains($text, 'Last updated: December 5, 2026'), 'shows an effective date and a last-updated date');
 check(str_contains($html, 'id="client-accounts"') && str_contains($text, 'password hash') && str_contains($text, 'tylilo_client') && str_contains($text, 'have your client account and record deleted'), 'covers client accounts: what is stored, sign-in data, and deletion');
 check(str_contains($html, 'id="dnt"') && str_contains($text, 'Do Not Track') && str_contains($text, 'does not change what it does'), 'says how Do Not Track signals are handled');
 check(str_contains($text, 'third parties') && str_contains($text, 'behavioral tracking'), 'says third-party behavioral tracking is not allowed');
@@ -35,12 +35,11 @@ check(str_contains($html, 'href="mailto:ryan@tylilo.com"') && str_contains($html
 check(str_contains($text, 'we will add a note below saying what changed'), 'says how changes are announced');
 check(str_contains($html, 'id="inquiries"') && str_contains($text, 'up to 3 years after our last contact') && str_contains($text, 'under 16'), 'the inquiry section covers retention and children');
 check(preg_match('/CCPA|GDPR|CalOPPA|European Economic Area|California/', $text) !== 1, 'describes practices without naming laws or saying any law does not apply');
-foreach (['tyliloInquiryDraft', 'tylilo-theme', 'tyliloA2hsDismissed', 'redRainLbName', 'klondike.lbName', 'popSpiral.playerName', 'udlr_splash_seen_pop-spiral', 'jungleRescueLbQueue', 'jjHi', 'crashcars.settings.v1'] as $key) {
-    check(str_contains($html, $key), 'keeps the ' . $key . ' storage text');
+foreach (['tyliloInquiryDraft', 'tylilo-theme', 'tyliloA2hsDismissed', 'redRainLbName', 'klondike.lbName', 'popSpiral.playerName', 'jungleRescueLbQueue', 'jjHi', 'crashcars.settings.v1'] as $key) {
+    check(str_contains($html, $key), 'still names the leftover ' . $key . ' key');
 }
-check(str_contains($text, 'does not write radio-station data') && str_contains($text, 'does not contact radio or stream services'), 'says Crash Cars does not write radio-station data or contact radio services');
-check(!str_contains($html, 'crashcars.radio.v1') && !str_contains($html, 'crashcars.radio.v2'), 'does not name the old radio-station storage keys');
-check(!str_contains($text, 'TuneIn') && !str_contains($html, 'radiotime.com') && !str_contains($html, 'tritondigital.com') && !str_contains($html, 'live365.com'), 'does not name radio or stream services');
+check(str_contains($text, 'moved to udlr.games and are no longer on this site') && str_contains($html, '/arcade/migrate/') && str_contains($text, 'Saved arcade scores') && str_contains($text, 'December 5, 2026: the UDLR Arcade moved to udlr.games'), 'says the Arcade moved, what the handoff page does, and what is kept');
+check(!str_contains($text, 'Add to Home Screen note on the Arcade page') && !str_contains($text, 'Open Ideas') && !str_contains($text, 'can open Ideas'), 'no longer describes the Arcade, Alpha/Beta tab or Ideas page as part of this site');
 check(str_contains($html, 'id="connected-tools"') && str_contains($text, 'drive.file') && str_contains($text, 'encrypted') && str_contains($text, 'Limited Use') && str_contains($text, 'Disconnect') && str_contains($text, 'Connected tools (team accounts)') && str_contains($text, 'such as Google). We do not sell it'), 'explains connected tools: Google Docs scope, encrypted tokens, who receives it, and disconnecting');
 check(str_contains($text, 'December 4, 2026: added Connected tools'), 'notes the connected tools change');
 check(str_contains($text, 'Create a new Doc') && str_contains($text, 'pasting its link') && str_contains($text, 'not checked by Google'), 'explains creating a Doc and adding a Doc by link');

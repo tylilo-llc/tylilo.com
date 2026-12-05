@@ -1,7 +1,7 @@
 {
-  "name": "UDLR Arcade",
-  "short_name": "UDLR Arcade",
-  "start_url": "/arcade/",
+  "name": "Tylilo, LLC",
+  "short_name": "Tylilo",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FFF6EA",

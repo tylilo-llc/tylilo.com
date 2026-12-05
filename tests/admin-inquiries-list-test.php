@@ -125,7 +125,7 @@ if ($case === '') {
     $dash = tylilo_admin_dashboard_html($owner);
     check(str_contains($dash, '1 unread inquiry') && str_contains($dash, 'aria-label="View inquiries, 1 unread"'), 'the Consulting card reports the unread count');
     tylilo_inquiry_mark_all_read(1);
-    $menuZero = tylilo_admin_menu_html($owner, '/admin/ideas.php');
+    $menuZero = tylilo_admin_menu_html($owner, '/admin/roadmap.php');
     check(str_contains($menuZero, '>Inquiries</a>') && !str_contains($menuZero, 'aria-label="Inquiries, 0 unread"') && !str_contains($menuZero, 'admin-unread-badge'), 'the badge is hidden when there is nothing unread');
 
     foreach (['list', 'sort-name', 'view', 'menu-page', 'arcade-mark'] as $name) {

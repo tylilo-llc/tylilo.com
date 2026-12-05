@@ -85,7 +85,7 @@ check(tylilo_notify_site_on(), 'alerts are on with a topic');
 
 // ---------- Defaults and permissions ----------
 $p = tylilo_notify_prefs($ryan);
-check($p['events'] === ['client_feedback' => true, 'inquiry' => true, 'contact' => true, 'client_setup' => false, 'client_optout' => false, 'game_feedback' => false, 'roadmap_item' => false, 'lockout' => false], 'owner defaults: feedback, inquiries, contact on; others off');
+check($p['events'] === ['client_feedback' => true, 'inquiry' => true, 'contact' => true, 'client_setup' => false, 'client_optout' => false, 'roadmap_item' => false, 'lockout' => false], 'owner defaults: feedback, inquiries, contact on; others off');
 check(array_keys(tylilo_notify_prefs($lee)['events']) === ['inquiry', 'contact'], 'a member sees only events their permissions allow');
 check(!in_array('lockout', tylilo_notify_events_for($sam), true), 'lockout alerts are owner only');
 
@@ -112,7 +112,6 @@ tylilo_notify_inquiry(9, 'Reyes Landscaping', 'Strategy');
 tylilo_notify_flush();
 $s = sent();
 check(count($s) === 1 && $s[0]['payload']['click'] === 'https://preview.tylilo.com/admin/inquiries.php?view=9', 'the same topic is alerted once');
-tylilo_notify_game_feedback(1, 'ryan', 'solitaire', 'bug');
 tylilo_notify_roadmap_item(['id' => 40, 'area' => 'Site', 'title' => 'Secret plan'], 'ryan', 1);
 tylilo_notify_flush();
 check(sent() === [], 'events left off send nothing');
@@ -196,7 +195,7 @@ function csrf(string $html): string
 [$st, $body] = http('GET', '/admin/notifications.php', $jar);
 check($st === 200 && str_contains($body, 'Phone alerts') && str_contains($body, 'Status: on.'), 'the owner sees the Notifications page and status');
 check(preg_match('#data-group="site".*?href="/admin/notifications\.php"#s', $body) === 1, 'Notifications is in the Site menu');
-check(substr_count($body, 'name="events[]"') === 8 && str_contains($body, 'value="roadmap_item" aria-describedby="ev-roadmap-item-hint" checked'), 'one checkbox per event, showing saved choices');
+check(substr_count($body, 'name="events[]"') === 7 && str_contains($body, 'value="roadmap_item" aria-describedby="ev-roadmap-item-hint" checked'), 'one checkbox per event, showing saved choices');
 check(str_contains($body, '<legend>Send me an alert when</legend>') && str_contains($body, 'Send test notification'), 'the checkboxes are a labelled group, with a test button');
 check(!str_contains($body, 'site-topic-abcdefghijklmnop') && !str_contains($body, 'tk_secret123'), 'the page never shows the site topic or token');
 [$st] = http('POST', '/admin/notifications.php', $jar, ['csrf' => 'bad', 'action' => 'save', 'events' => ['inquiry']]);

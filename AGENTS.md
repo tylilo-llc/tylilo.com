@@ -31,13 +31,18 @@ The legal name is written **Tylilo, LLC**, with a comma. Use `TYLILO_LEGAL_NAME`
 
 The homepage Testimonials section reads `tylilo_testimonials()` in `includes/testimonials.php`. The array is empty until a real quote exists. Each entry is `quote`, `name`, and an optional `role`. Do not add a quote, a name, or a role that was not given to Tylilo, LLC. An empty list, or an entry missing a quote or a name, renders “No testimonials yet.” and no quotation.
 
-## Arcade
+## Arcade (moved to udlr.games)
 
-**Partial UDLR removal (roadmap #68, preview, Dec 5, 2026).** Solitaire, Red Rain, Pop Spiral and Jungle Rescue moved to udlr.games (UDLR Site confirmed the live 301s on Dec 5, 2026, 7:51 AM ET). They were removed from the preview: their folders, tiles, sitemap entries and admin version lists. Their old addresses (`/arcade/<slug>/`, with or without `index.html`) 301 to `https://udlr.games/<slug>/` from `/.htaccess` and `router.php`, the same rule as the live site (PR #126). `tylilo_arcade_released_slugs()` still lists the four slugs so they never reach `early.php` and are left out of the admin game lists.
+The UDLR Arcade moved to https://udlr.games/ and is gone from this site, public and admin. Ryan: "when UDLR.games takes over the link on the live Tylilo site will redirect to there" and "the preview site public/admin will no longer have anythign to do with udlr". Done in two steps on the preview (roadmap #68, #91): the four live games on Dec 5, 2026 (PR #127), then the Alpha games, `early.php`, the Arcade page and the admin game pages (UDLR Site confirmed the Alpha move at 8:24 AM ET).
 
-Still here until UDLR Site says they can go: the Alpha/Beta games (`crash-cars`, `jumpy-jumperton`, `starbase-defender`) and `arcade/early.php`; `/api/scores.php`, the score data and the admin Scores page (never delete LOGAN's 187,100 score); the `udlr-scores-export-once` branch. `/arcade/` is now a short page that points to udlr.games, with the Alpha/Beta Games section below it when a game is shown. The live site's `/arcade/migrate/` saved-data handoff page and its `/arcade/` root redirect (PRs #115, #125, #126) are on `main`, not on the preview. Carry them over when the preview is merged; do not add the `/arcade/` root redirect to the preview while the Alpha games are listed there.
+- **Redirects.** `/.htaccess` and `router.php` carry the same 301s as the live site (PRs #126, #128, #129, #130): `/arcade/` and `/arcade/index.(html|php)` to `https://udlr.games/`; the four live slugs to `https://udlr.games/<slug>/`; `crash-cars`, `jumpy-jumperton`, `starbase-defender` to `https://udlr.games/alpha/<slug>/`; `arcade/early.php` to `https://udlr.games/alpha/` (or `.../alpha/<game>/` when `?game=` names one); `/admin/ideas.php` and `/admin/feedback.php` to `https://udlr.games/admin/ideas/` and `.../feedback/`. The first Arcade rule exempts `/arcade/migrate/`. `arcade/crash-cars/.htaccess` stays (a one-line redirect) because that folder once had its own rewrite that bypassed the site-wide rules. Keep these rules until UDLR Site says otherwise, and keep `tests/canonical-redirects-test.php` in step.
+- **Keep.** `/arcade/migrate/` (saved-data handoff page, copied unchanged from the live site, PRs #115 and #125), `/api/scores.php`, `includes/scores.php`, the score data and the admin Scores page under the Arcade menu group (never delete LOGAN's 187,100 score), `admin/idea-image.php`, `admin/feedback-file.php`, `includes/feedback-files.php`, and every stored idea, feedback item, version row and attachment. The stored data is not shown or edited anywhere on this site now. Do not drop tables or files. The `udlr-scores-export-once` and `udlr-ideas-feedback-export-once` branches stay.
+- **Gone.** `arcade/index.php`, `arcade/early.php`, the game folders, the `beta/` game folder (the deploy step that uploads it is a no-op when the folder is missing), `includes/beta.php`, `includes/beta-arcade.php`, the admin Games, Alpha/Beta, Ideas and Game feedback pages, the Arcade link in the footer, `assets/js/scores.js`, `a2hs.js`, the arcade and ideas CSS, and the Ideas, game Feedback, Alpha/Beta and Arcade-visibility permissions on the Users page (stored permission values are left as they are). The public site is the consulting site only. `site.webmanifest` and the iOS home-screen title now say Tylilo, not UDLR Arcade.
+- **Not the same thing.** `/admin/client-feedback.php` (consulting client feedback) and the Roadmap "Add to roadmap" box stay. The ideas helpers in `includes/admin-access.php` (normalizing a stored idea, the picture helpers) stay with the data they read.
+- The preview deploy check no longer expects `/arcade/` to return 200. It logs the 301.
+- When the preview is merged to `main`, the Alpha and ideas/feedback files are deleted there. Do that only with Ryan's OK, after UDLR Site confirms its exports are done.
 
-Game files come from their own maintainers. Games may keep settings in the browser's local storage and must not load outside resources. When a game stores something new, or starts submitting to the leaderboard, describe it on `/privacy` and update the effective date if the policy text changes.
+Privacy: `/privacy` says the Arcade moved, what `/arcade/migrate/` does, that old scores stay on this site for now, and that game ideas and feedback already saved stay in private storage until exported or deleted (December 5, 2026 note). If a game, a score submission or an ideas or feedback page ever comes back to this site, update the policy and its dates again.
 
 ## Leaderboard API
 
@@ -110,8 +115,6 @@ Cheat runs. A submit whose `cheat` field is truthy (`true`, `1`, or a non-empty 
 Success is HTTP 200: `{"ok":true,"rank":1,"scores":[...]}` where `scores` is the top 10 for that board and `rank` counts every stored row, not just the top 10. The site keeps the best 100 rows per board. One network can save 5 scores in 10 minutes, across every game. The sixth is HTTP 429.
 
 Other errors are `{"ok":false,"error":"<plain sentence>"}` with HTTP 400 (name, score, token, play time, or a cheat run), 403 (cross-site POST), 404 (unknown game or board), 405 (not GET or POST), 413 (body over 4096 bytes), or 500 (storage failure). `GET` does not require `Origin`.
-
-The homepage links to `/arcade/` from the tile between About and Contact. The footer does too.
 
 ## Preview logins
 
