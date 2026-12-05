@@ -56,6 +56,12 @@ if (is_file($root . '/inquiry.php')) {
     check(str_contains($htaccess, 'RewriteRule ^terms/$ /terms [R=301,L]'), '/terms/ redirects to the canonical path');
 }
 
+
+check(str_contains($htaccess, 'RewriteRule ^admin/ideas\.php$ https://udlr.games/admin/ideas/ [R=301,L,QSA]'), 'admin ideas board redirects to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^admin/feedback\.php$ https://udlr.games/admin/feedback/ [R=301,L,QSA]'), 'admin game feedback redirects to udlr.games');
+check(!str_contains($htaccess, 'RewriteRule ^admin/idea-image'), 'idea image helper is not redirected away');
+check(!str_contains($htaccess, 'RewriteRule ^admin/feedback-file'), 'feedback file helper is not redirected away');
+
 check(str_contains($router, "header('Location: /#contact', true, 301)"), 'the local router redirects /contact to the homepage contact section');
 check(
     str_contains($router, "header('Location: /arcade/' . \$gameSlash[1] . '/' . \$querySuffix(), true, 301)"),
