@@ -1,0 +1,93 @@
+# One-time READ-ONLY export of UDLR game ideas and game feedback (with attachments) for the udlr.games admin.
+# Runs only on pushes to this branch. Downloads over FTPS (RETR/LIST only, never uploads, renames or deletes),
+# filters inside the runner to ideas, idea comments and feedback only (no users, invites, notes, todos, hashes),
+# encrypts the result to a public key whose private half lives only on Ryan's agent box, keeps it as a 1-day artifact.
+# Prints only counts.
+
+name: UDLR ideas and feedback export (read-only, once)
+
+on:
+  push:
+    branches:
+      - udlr-ideas-feedback-export-once
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download admin store and attachment folders over FTPS (read-only)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -uo pipefail
+          umask 077
+          mkdir -p raw/feedback-files raw/idea-images
+          dir="${FTP_SERVER_DIR:-public_html/}"; dir="${dir#/}"; case "$dir" in */) ;; *) dir="${dir}/" ;; esac
+          web="${dir%/}"; parent=$(dirname "$web")
+          if [ "$parent" = "." ] || [ "$parent" = "/" ]; then sib="tylilo-data"; else sib="${parent}/tylilo-data"; fi
+          get() { curl --silent --ftp-ssl --ssl-reqd --ftp-pasv --fail --user "${FTP_USERNAME}:${FTP_PASSWORD}" -o "$2" "ftp://${FTP_SERVER}/$1"; }
+          list() { curl --silent --ftp-ssl --ssl-reqd --ftp-pasv --fail --list-only --user "${FTP_USERNAME}:${FTP_PASSWORD}" "ftp://${FTP_SERVER}/$1/"; }
+          chosen=""
+          for loc in "sibling|$sib" "webroot-tylilo-data|${dir}tylilo-data" "webroot-data|${dir}data"; do
+            tag="${loc%%|*}"; path="${loc#*|}"
+            hit=0
+            for f in admin.sqlite admin.sqlite-wal admin.sqlite-shm admin.sqlite-journal admin.json; do
+              if get "${path}/${f}" "raw/${f}"; then hit=1; echo "found ${tag}/${f} ($(stat -c %s "raw/${f}") bytes)"; else rm -f "raw/${f}"; fi
+            done
+            if [ "$hit" = 1 ]; then chosen="$path"; echo "using ${tag}"; break; fi
+          done
+          [ -n "$chosen" ] || { echo "no admin store found"; exit 1; }
+          for sub in feedback-files idea-images; do
+            n=0
+            names=$(list "${chosen}/${sub}" | tr -d '\r' || true)
+            while IFS= read -r name; do
+              [ -n "$name" ] || continue
+              case "$name" in .*|*/*) continue ;; esac
+              if get "${chosen}/${sub}/${name}" "raw/${sub}/${name}"; then n=$((n+1)); else echo "FAILED ${sub} file"; rm -f "raw/${sub}/${name}"; exit 1; fi
+            done <<< "$names"
+            echo "${sub} files downloaded: ${n}"
+          done
+      - name: Filter to UDLR ideas and feedback only
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 .github/udlr-export/filter.py
+          rm -rf raw sqlwork
+      - name: Encrypt the bundle
+        run: |
+          set -euo pipefail
+          umask 077
+          cat > pub.pem <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAik7crgED7VlLZAqXSEZt
+          7RlA6/D4HdU4f93m4N02eSTcSO3UOVgtua+3wMurBWSvbfvCf0DN/6CddfuMSeKL
+          d10phJy0gztFHDLqt+k67HyzOa8I3M8AZM8lvMLyawJXaONP4LAHRjvnCHeXXHkl
+          9u6DTiGW/S90qDcrkL2XUQeGedQTy6MZ3Tm/8rll6S3eDWie5HjQ223rNdOkOjH+
+          PylETGSa+dHr12c8ZLOK9mfk5yxnDrLBvwOHhEOYI6jboonbe9YM2LDdvxOM5VSi
+          q460l2yYFlPK3FWiya/iNQWlAXqBnbm/0hCvQSIzhpbhodqt8t9rzf1EQG1sUzml
+          2G/TMqj/hXGnptIf8WlQkrun2ndAmg6gwoUm4um/hah1P+eXRyJ2aZqoQQtQwXrw
+          NaZsWoWGZUPWs5B93VpgIUNQFzXwkD/FGaTxBQchAIxr3CX0AAbyPEKzzu9Myda9
+          uDAr5wd8V9Qyl6GlnxWn0+4fem2DDDUxbMFfuJZ07MLHAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          sed -i 's/^ *//' pub.pem
+          tar -czf bundle.tgz -C out .
+          sha256sum bundle.tgz | cut -d' ' -f1 > bundle.sha256
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k.txt -in bundle.tgz -out bundle.tgz.enc
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out k.bin
+          mkdir enc && mv bundle.tgz.enc k.bin bundle.sha256 enc/
+          rm -rf out bundle.tgz k.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: udlr-ideas-feedback-export-encrypted
+          path: enc/
+          retention-days: 1
