@@ -35,7 +35,7 @@ $found = tylilo_client_link_lookup($token, 'invite');
 if ($found === null) {
     $html = '<div class="card client-card"><h2>This invite link can’t be used</h2>';
     $html .= '<div class="form-status error" role="alert"><p>' . tylilo_e($errors['link'] ?? 'This invite link is no longer valid. Invite links work once and expire after 7 days.') . '</p></div>';
-    $html .= '<p>Ask Tylilo, LLC for a new invite at <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>. Already set up? <a href="/client/">Sign in</a>.</p></div>';
+    $html .= '<p>Ask Tylilo, LLC for a new invite with the <a href="/#contact">contact form</a>. Already set up? <a href="/client/">Sign in</a>.</p></div>';
     tylilo_client_layout('Set up your account', $html);
     exit;
 }

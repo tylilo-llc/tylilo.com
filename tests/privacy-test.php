@@ -27,6 +27,7 @@ $text = html_entity_decode(strip_tags($html), ENT_QUOTES);
 
 check(str_contains($text, 'Effective date: December 5, 2026') && str_contains($text, 'Last updated: December 5, 2026'), 'shows an effective date and a last-updated date');
 check(str_contains($html, 'id="client-accounts"') && str_contains($text, 'password hash') && str_contains($text, 'tylilo_client') && str_contains($text, 'have your client account and record deleted'), 'covers client accounts: what is stored, sign-in data, and deletion');
+check(str_contains($text, 'Requests from your account') && str_contains($text, 'Ask us') && str_contains($text, 'Later the same day: added that signed-in clients can change'), 'covers client self-edits and requests from Ask us');
 check(str_contains($html, 'id="dnt"') && str_contains($text, 'Do Not Track') && str_contains($text, 'does not change what it does'), 'says how Do Not Track signals are handled');
 check(str_contains($text, 'third parties') && str_contains($text, 'behavioral tracking'), 'says third-party behavioral tracking is not allowed');
 check(str_contains($html, 'id="storage"') && str_contains($text, 'no advertising or tracking cookies'), 'summarizes cookies and local storage');

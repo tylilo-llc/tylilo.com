@@ -94,7 +94,7 @@ function tylilo_note_message_sent(): void
     $_SESSION['contact_hits'] = $hits;
 }
 
-function tylilo_send_contact(string $name, string $email, string $message): bool
+function tylilo_send_contact(string $name, string $email, string $message, string $subject = 'New message from tylilo.com'): bool
 {
     $to = str_replace(["\r", "\n", "\0"], '', TYLILO_CONTACT_EMAIL);
     if (filter_var($to, FILTER_VALIDATE_EMAIL) === false || !function_exists('mail')) {
@@ -110,7 +110,10 @@ function tylilo_send_contact(string $name, string $email, string $message): bool
 
     $bodyMessage = str_replace("\n", "\r\n", $message);
     $body = "Name: {$name}\r\nEmail: {$email}\r\n\r\n{$bodyMessage}\r\n";
-    $subject = 'New message from tylilo.com';
+    $subject = str_replace(["\r", "\n", "\0"], '', $subject);
+    if ($subject === '') {
+        $subject = 'New message from tylilo.com';
+    }
     $headers = implode("\r\n", [
         'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8',

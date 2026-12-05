@@ -157,7 +157,7 @@ if (!tylilo_client_is_post() && is_string($_GET['page'] ?? null)) {
     }
 }
 if (!$feedbackOpen) {
-    $html .= '<div class="card client-card" role="status"><h2>Feedback is not turned on</h2><p>Sending site feedback is not turned on for your account right now. If you have something to tell us, please email <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>.</p></div>';
+    $html .= '<div class="card client-card" role="status"><h2>Feedback is not turned on</h2><p>Sending site feedback is not turned on for your account right now. If you have something to tell us, <a href="/client/request.php">send a request</a>.</p></div>';
 } else {
 $html .= '<div class="card client-card"><h2>Send feedback</h2>';
 $html .= '<p>Comments, problems, ideas, or questions about the site go straight to Tylilo, LLC. Only you and the Tylilo team can see what you send.</p>';

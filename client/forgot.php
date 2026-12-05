@@ -22,7 +22,7 @@ if (tylilo_client_is_post()) {
 $html = '<div class="card client-card"><h2>Reset your password</h2>';
 $html .= '<div aria-live="polite">';
 if ($sent) {
-    $html .= '<div class="form-status success" role="status"><p>If an account matches, we have emailed a link to reset the password. It works once, within 1 hour. If nothing arrives, contact Tylilo, LLC at <a href="mailto:' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '">' . tylilo_e(TYLILO_CLIENT_HELP_EMAIL) . '</a>.</p></div>';
+    $html .= '<div class="form-status success" role="status"><p>If an account matches, we have emailed a link to reset the password. It works once, within 1 hour. If nothing arrives, use the <a href="/#contact">contact form</a>.</p></div>';
 }
 if ($error !== '') {
     $html .= '<div class="form-status error" role="alert" id="forgot-error"><p>' . tylilo_e($error) . '</p></div>';

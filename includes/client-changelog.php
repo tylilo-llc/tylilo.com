@@ -34,6 +34,7 @@ return [
     ['at' => '2026-11-29 21:29', 'text' => 'The round button in the corner opens a messages panel where you can send us a message and see our replies.'],
     ['at' => '2026-11-30 09:28', 'text' => 'Text across the site is a little smaller and easier to scan, and the footer is lighter, with a plain Contact email link.'],
     ['at' => '2026-12-03 15:48', 'text' => 'A new Help center explains how everything on the client side works, with topics you can browse and a search box that answers as you type.'],
+    ['at' => '2026-12-05 12:30', 'text' => 'You can now change your name, phone, email, company, and password on Account settings, and send us a request from Ask us without seeing an email address.'],
     ['at' => '2026-12-04 14:30', 'text' => 'The menu in your account is now in a sidebar on a computer, and under a Menu button on a phone. You can collapse the sidebar to icons.'],
     ['at' => '2026-12-04 14:25', 'text' => 'A new Calendar page shows your meetings and key dates, and gives you a private link to add them to Google, Apple, or Outlook Calendar.'],
     ['at' => '2026-12-04 08:46', 'text' => 'The Contact link in the footer now opens the contact form. If you are signed in, it opens Messages.'],

@@ -24,6 +24,8 @@ function tylilo_app_nav_icon(string $key): string
         '/admin/client-feedback.php' => 'feedback',
         '/admin/messages.php' => 'message',
         '/admin/client-updates.php' => 'updates',
+        '/admin/client-requests.php' => 'request',
+        '/client/request.php' => 'request',
         '/admin/calendar.php' => 'calendar',
         '/admin/roadmap.php' => 'roadmap',
         '/admin/users.php' => 'users',
@@ -41,6 +43,7 @@ function tylilo_app_nav_icon(string $key): string
         'updates' => 'updates',
         'feedback' => 'feedback',
         'account' => 'account',
+        'request' => 'request',
         'site' => 'site',
         'calendar' => 'calendar',
     ];
@@ -67,6 +70,7 @@ function tylilo_app_nav_icon(string $key): string
         'logout' => '<path d="M10 6H6v12h4"/><path d="M11 12h8"/><path d="M16 8l4 4-4 4"/>',
         'collapse' => '<path d="M8 5v14"/><path d="M18 7l-6 5 6 5"/>',
         'account' => '<path d="M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M5 20v-1.4A6.4 6.4 0 0 1 11.4 12h1.2A6.4 6.4 0 0 1 19 18.6V20"/>',
+        'request' => '<path d="M5 6h14v12H5z"/><path d="M5 6l7 6 7-6"/>',
         'site' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     ];
     $d = $paths[$name] ?? $paths['home'];
