@@ -20,6 +20,13 @@ AddDefaultCharset UTF-8
   RewriteCond %{HTTP_HOST} ^www\. [NC,OR]
   RewriteCond %{HTTPS} !=on
   RewriteRule ^ https://tylilo.com%{REQUEST_URI} [R=301,L]
+  # UDLR live games have moved to udlr.games. Keep the handoff page,
+  # early.php, and Alpha slugs on tylilo.com.
+  RewriteRule ^arcade/migrate(/|$) - [L]
+  RewriteRule ^arcade/early\.php$ - [L]
+  RewriteRule ^arcade/?$ https://udlr.games/ [R=301,L,QSA]
+  RewriteRule ^arcade/index\.(html|php)$ https://udlr.games/ [R=301,L,QSA]
+  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.html)?/?$ https://udlr.games/$1/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
