@@ -1,7 +1,7 @@
-# Alpha/Beta games are gated so Show/Hide takes effect without a redeploy.
-# The game file (index.html) is left unchanged.
-DirectoryIndex index.php index.html
+# Crash Cars has moved to the login-gated Alpha section on udlr.games.
+# This directory had its own rewrite to early.php, which would otherwise
+# bypass the site-wide 301s.
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^index\.html$ /arcade/early.php?game=crash-cars [L,QSA]
+  RewriteRule ^ https://udlr.games/alpha/crash-cars/ [R=301,L]
 </IfModule>

@@ -24,11 +24,13 @@ AddDefaultCharset UTF-8
   # page on tylilo.com. Alpha slugs and early.php go to the login-gated
   # Alpha section; live game slugs go to the public arcade.
   RewriteRule ^arcade/migrate(/|$) - [L]
-  RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/ [R=301,L]
+  RewriteCond %{QUERY_STRING} (?:^|&)game=(crash-cars|jumpy-jumperton|starbase-defender)(?:&|$)
+  RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/%1/ [R=301,L,QSD]
+  RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/ [R=301,L,QSD]
   RewriteRule ^arcade/?$ https://udlr.games/ [R=301,L,QSA]
   RewriteRule ^arcade/index\.(html|php)$ https://udlr.games/ [R=301,L,QSA]
-  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.html)?/?$ https://udlr.games/$1/ [R=301,L,QSA]
-  RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.html)?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]
+  RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]
+  RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
