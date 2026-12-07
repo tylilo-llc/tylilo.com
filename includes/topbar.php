@@ -8,6 +8,8 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 }
 
 $nonce = tylilo_e($cspNonce);
+require_once __DIR__ . '/construction-banner.php';
+tylilo_construction_banner();
 ?>
     <div class="top">
       <a class="wordmark" href="/" aria-label="Tylilo, home">Tylilo</a>
