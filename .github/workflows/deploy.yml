@@ -385,3 +385,5 @@ jobs:
             **/tests/**
             beta/**
             beta/**/**
+            smplfun/**
+            smplfun/**/**
