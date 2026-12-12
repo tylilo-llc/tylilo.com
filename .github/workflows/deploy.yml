@@ -323,3 +323,5 @@ jobs:
             beta/**/**
             smplfun/**
             smplfun/**/**
+            shopping/**
+            shopping/**/**
