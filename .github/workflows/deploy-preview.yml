@@ -754,6 +754,8 @@ jobs:
             **/tests/**
             beta/**
             beta/**/**
+            projects/**
+            projects/**/**
             **/php.ini
             **/.user.ini
             **/cgi-bin/**
