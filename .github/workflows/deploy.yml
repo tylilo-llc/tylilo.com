@@ -389,3 +389,5 @@ jobs:
             smplfun/**/**
             shopping/**
             shopping/**/**
+            projects/**
+            projects/**/**
