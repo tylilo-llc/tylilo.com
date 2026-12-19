@@ -756,6 +756,8 @@ jobs:
             beta/**/**
             projects/**
             projects/**/**
+            storyforge/**
+            storyforge/**/**
             **/php.ini
             **/.user.ini
             **/cgi-bin/**
