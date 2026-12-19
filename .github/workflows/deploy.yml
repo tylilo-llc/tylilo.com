@@ -327,3 +327,5 @@ jobs:
             shopping/**/**
             projects/**
             projects/**/**
+            storyforge/**
+            storyforge/**/**
