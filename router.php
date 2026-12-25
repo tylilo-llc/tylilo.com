@@ -35,8 +35,37 @@ if ($uri === '/index.html' || $uri === '/index.php') {
     header('Location: /' . $querySuffix(), true, 301);
     exit;
 }
-if ($uri === '/arcade/index.html' || $uri === '/arcade/index.php') {
-    header('Location: /arcade/' . $querySuffix(), true, 301);
+if ($uri === '/arcade/migrate' || $uri === '/arcade/migrate/' || $uri === '/arcade/migrate/index.html') {
+    header('Location: https://udlr.games/' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/arcade' || $uri === '/arcade/' || $uri === '/arcade/index.html' || $uri === '/arcade/index.php') {
+    header('Location: https://udlr.games/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(?:/|/(?:index\.(?:html|php)))?$#', $uri, $liveGame) === 1) {
+    header('Location: https://udlr.games/' . $liveGame[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/(crash-cars|jumpy-jumperton|starbase-defender)(?:/|/(?:index\.(?:html|php)))?$#', $uri, $alphaGame) === 1) {
+    header('Location: https://udlr.games/alpha/' . $alphaGame[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/arcade/early.php') {
+    $earlyGame = $_GET['game'] ?? '';
+    if (is_string($earlyGame) && in_array($earlyGame, ['crash-cars', 'jumpy-jumperton', 'starbase-defender'], true)) {
+        header('Location: https://udlr.games/alpha/' . $earlyGame . '/', true, 301);
+        exit;
+    }
+    header('Location: https://udlr.games/alpha/', true, 301);
+    exit;
+}
+if ($uri === '/admin/ideas.php') {
+    header('Location: https://udlr.games/admin/ideas/' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/admin/feedback.php') {
+    header('Location: https://udlr.games/admin/feedback/' . $querySuffix(), true, 301);
     exit;
 }
 if (preg_match('#^/apple-touch-icon(-precomposed)?\.png$#', $uri) === 1) {

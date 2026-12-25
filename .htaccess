@@ -20,10 +20,10 @@ AddDefaultCharset UTF-8
   RewriteCond %{HTTP_HOST} ^www\. [NC,OR]
   RewriteCond %{HTTPS} !=on
   RewriteRule ^ https://tylilo.com%{REQUEST_URI} [R=301,L]
-  # UDLR games have moved to udlr.games. Keep the saved-progress handoff
-  # page on tylilo.com. Alpha slugs and early.php go to the login-gated
-  # Alpha section; live game slugs go to the public arcade.
-  RewriteRule ^arcade/migrate(/|$) - [L]
+  # UDLR games have moved to udlr.games. Alpha slugs and early.php go to
+  # the login-gated Alpha section; live game slugs go to the public arcade.
+  # The retired saved-progress handoff at /arcade/migrate/ also goes home.
+  RewriteRule ^arcade/migrate(/index\.html)?/?$ https://udlr.games/ [R=301,L,QSA]
   RewriteCond %{QUERY_STRING} (?:^|&)game=(crash-cars|jumpy-jumperton|starbase-defender)(?:&|$)
   RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/%1/ [R=301,L,QSD]
   RewriteRule ^arcade/early\.php$ https://udlr.games/alpha/ [R=301,L,QSD]
@@ -32,8 +32,7 @@ AddDefaultCharset UTF-8
   RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]
   RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]
   # Game ideas and game feedback now live in the udlr.games admin.
-  # To-dos, consulting, and the rest of this admin stay here. Attachment
-  # helpers (idea-image.php, feedback-file.php) stay so existing files remain readable.
+  # To-dos, consulting, and the rest of this admin stay here.
   RewriteRule ^admin/ideas\.php$ https://udlr.games/admin/ideas/ [R=301,L,QSA]
   RewriteRule ^admin/feedback\.php$ https://udlr.games/admin/feedback/ [R=301,L,QSA]
   # Pass Authorization to PHP (CGI/FPM drops it) for the roadmap API bearer token.
@@ -79,7 +78,7 @@ AddDefaultCharset UTF-8
   # Alpha/Beta games are gated by arcade/early.php so Show/Hide applies
   # without a redeploy. Keep this slug list in sync with
   # tylilo_arcade_released_slugs().
-  # /arcade/migrate/ is the udlr.games saved-progress handoff page, not a game.
+  # /arcade/migrate/ is retired and 301s above; keep it out of the Alpha gate.
   RewriteCond %{REQUEST_URI} !^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue|migrate)(/|$)
   RewriteRule ^arcade/([a-z0-9-]+)/(index\.html)?$ arcade/early.php?game=$1 [L,QSA]
   # /arcade/red-rain and /arcade/solitaire work with or without a slash.

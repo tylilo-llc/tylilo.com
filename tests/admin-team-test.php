@@ -92,14 +92,6 @@ $memberNotes = array_values(array_filter($data['notes'], static fn (array $note)
 check(count($ownerNotes) === 1 && $ownerNotes[0]['title'] === 'Owner note', 'owner notes stay on the owner');
 check(count($memberNotes) === 1 && $memberNotes[0]['title'] === 'Sam note', 'team notes stay on that person');
 
-$png = imagecreatetruecolor(2, 2);
-$path = $dir . '/tiny.png';
-imagepng($png, $path);
-check(tylilo_admin_idea_image_extension($path, 100) === 'png', 'a small PNG is an allowed idea picture');
-file_put_contents($dir . '/bad.txt', '<?php echo 1;');
-check(tylilo_admin_idea_image_extension($dir . '/bad.txt', 12) === '', 'a text file is not an allowed idea picture');
-check(tylilo_admin_idea_image_extension($path, 3000000) === '', 'a picture over 2 MB is rejected');
-
 $version = tylilo_admin_current_game_version('pop-spiral');
 check($version === '0.2.6', 'feedback can read the current Pop Spiral version');
 

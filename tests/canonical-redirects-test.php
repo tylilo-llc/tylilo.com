@@ -59,8 +59,11 @@ if (is_file($root . '/inquiry.php')) {
 
 check(str_contains($htaccess, 'RewriteRule ^admin/ideas\.php$ https://udlr.games/admin/ideas/ [R=301,L,QSA]'), 'admin ideas board redirects to udlr.games');
 check(str_contains($htaccess, 'RewriteRule ^admin/feedback\.php$ https://udlr.games/admin/feedback/ [R=301,L,QSA]'), 'admin game feedback redirects to udlr.games');
-check(!str_contains($htaccess, 'RewriteRule ^admin/idea-image'), 'idea image helper is not redirected away');
-check(!str_contains($htaccess, 'RewriteRule ^admin/feedback-file'), 'feedback file helper is not redirected away');
+check(str_contains($htaccess, 'RewriteRule ^arcade/?$ https://udlr.games/ [R=301,L,QSA]'), 'the Arcade root redirects to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^arcade/migrate(/index\.html)?/?$ https://udlr.games/ [R=301,L,QSA]'), 'the retired migrate page redirects to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(/index\.(html|php))?/?$ https://udlr.games/$1/ [R=301,L,QSA]'), 'live UDLR games redirect to udlr.games');
+check(str_contains($htaccess, 'RewriteRule ^arcade/(crash-cars|jumpy-jumperton|starbase-defender)(/index\.(html|php))?/?$ https://udlr.games/alpha/$1/ [R=301,L,QSA]'), 'Alpha games redirect to udlr.games/alpha');
+check(!str_contains($htaccess, 'RewriteRule ^arcade/migrate(/|$) - [L]'), 'the migrate page is no longer served in place');
 
 check(str_contains($router, "header('Location: /#contact', true, 301)"), 'the local router redirects /contact to the homepage contact section');
 check(

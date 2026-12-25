@@ -36,12 +36,6 @@ function tylilo_admin_menu_html(array $user, string $path): string
         $workspace[] = ['/admin/notes.php', 'Notes'];
         $workspace[] = ['/admin/todos.php', 'To-dos'];
     }
-    if (tylilo_admin_can($user, 'ideas')) {
-        $workspace[] = ['/admin/ideas.php', 'Ideas'];
-    }
-    if (tylilo_admin_can($user, 'feedback')) {
-        $workspace[] = ['/admin/feedback.php', 'Feedback'];
-    }
     if ($workspace !== []) {
         $groups[] = ['Workspace', $workspace, false];
     }
@@ -52,9 +46,6 @@ function tylilo_admin_menu_html(array $user, string $path): string
     }
     if (tylilo_admin_can($user, 'beta')) {
         $games[] = ['/admin/beta/', 'Alpha/Beta'];
-    }
-    if (tylilo_admin_can($user, 'leaderboards')) {
-        $games[] = ['/admin/scores.php', 'Scores'];
     }
     if ($games !== []) {
         $groups[] = ['Games', $games, false];
