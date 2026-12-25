@@ -38,4 +38,5 @@ return [
     ['at' => '2026-12-04 14:30', 'text' => 'The menu in your account is now in a sidebar on a computer, and under a Menu button on a phone. You can collapse the sidebar to icons.'],
     ['at' => '2026-12-04 14:25', 'text' => 'A new Calendar page shows your meetings and key dates, and gives you a private link to add them to Google, Apple, or Outlook Calendar.'],
     ['at' => '2026-12-04 08:46', 'text' => 'The Contact link in the footer now opens the contact form. If you are signed in, it opens Messages.'],
+    ['at' => '2026-12-25 09:30', 'text' => 'The privacy page now says this site no longer keeps the old arcade scores service or the saved-data handoff page.'],
 ];

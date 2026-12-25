@@ -10,6 +10,7 @@ $_SERVER['SCRIPT_FILENAME'] = $root . '/tests/feedback-files-test.php';
 $_SERVER['DOCUMENT_ROOT'] = $root;
 require $root . '/includes/bootstrap.php';
 require $root . '/includes/admin.php';
+require_once $root . '/includes/feedback-files.php';
 
 $failed = 0;
 $checks = 0;
@@ -75,15 +76,6 @@ for ($i = 0; $i < 6; $i++) {
 }
 $rejected = tylilo_feedback_store_uploads($tooMany);
 check($rejected['ok'] === false && str_contains($rejected['error'], '5'), 'a sixth file is rejected');
-
-$owner = ['id' => 1, 'role' => 'owner'];
-$member = ['id' => 2, 'role' => 'member'];
-$item = ['id' => 9, 'user_id' => 2, 'attachments' => $saved['files']];
-check(tylilo_feedback_can_view($owner, $item) && tylilo_feedback_can_view($member, $item), 'the owner and the author can view attachments');
-check(!tylilo_feedback_can_view(['id' => 3, 'role' => 'member'], $item), 'another teammate cannot view someone else’s attachments');
-
-$html = tylilo_feedback_attachments_html($item);
-check(str_contains($html, 'shot.png') && str_contains($html, 'thumb=1') && str_contains($html, tylilo_e($saved['files'][0]['stored'])), 'the inbox lists a thumbnail and a safe file link');
 
 $dirListing = tylilo_feedback_files_dir();
 check(is_file($dirListing . '/.htaccess') && str_contains((string) file_get_contents($dirListing . '/.htaccess'), 'Require all denied'), 'the storage folder includes a deny-all htaccess file');

@@ -64,20 +64,20 @@ check(str_contains($ownerPage, '<h1 class="tagline admin-page-title">Roadmap</h1
 check(str_contains($ownerPage, 'class="js"') || str_contains($ownerPage, "classList.add(\"js\")"), 'scripted pages can hide the menu until it is opened');
 check(str_contains($ownerPage, 'class="admin-shell"') && str_contains($ownerPage, 'aria-label="Admin"'), 'the admin shell includes a labeled navigation');
 check(!str_contains($ownerPage, 'class="admin-verse"'), 'the verse is not on other admin pages');
-check(str_contains($ownerPage, 'data-group="consulting"') && str_contains($ownerPage, 'data-group="software"') && str_contains($ownerPage, 'data-group="arcade"') && str_contains($ownerPage, 'data-group="site"'), 'an owner sees Consulting, Software, Arcade, and Site');
+check(str_contains($ownerPage, 'data-group="consulting"') && str_contains($ownerPage, 'data-group="software"') && str_contains($ownerPage, 'data-group="site"') && !str_contains($ownerPage, 'data-group="arcade"'), 'an owner sees Consulting, Software, and Site, and no Arcade group');
 check(str_contains($ownerPage, 'class="admin-menu-note"') && str_contains($ownerPage, 'Coming later'), 'Software shows a coming-later note when no tools exist yet');
 check(str_contains($ownerPage, 'href="/admin/inquiries.php"'), 'an owner sees Inquiries in the menu');
 check(str_contains($ownerPage, 'href="/admin/roadmap.php" aria-current="page"'), 'Roadmap is the current page');
 check(!str_contains($ownerPage, 'href="/admin/notes.php" aria-current="page"'), 'Notes is not marked current on Roadmap');
-foreach (['/admin/ideas.php', '/admin/feedback.php', '/admin/games.php', '/admin/beta/'] as $gone) {
+foreach (['/admin/ideas.php', '/admin/feedback.php', '/admin/games.php', '/admin/beta/', '/admin/scores.php'] as $gone) {
     check(!str_contains($ownerPage, 'href="' . $gone . '"'), 'the menu no longer links to ' . $gone);
 }
-check(!str_contains($ownerPage, '>Ideas<') && !str_contains($ownerPage, '>Games<') && !str_contains($ownerPage, '>Alpha/Beta<') && !str_contains($ownerPage, '>Feedback<'), 'the menu has no Ideas, Games, Alpha/Beta, or game Feedback entries');
+check(!str_contains($ownerPage, '>Ideas<') && !str_contains($ownerPage, '>Games<') && !str_contains($ownerPage, '>Alpha/Beta<') && !str_contains($ownerPage, '>Feedback<') && !str_contains($ownerPage, '>Scores<') && !str_contains($ownerPage, '>Arcade</h2>'), 'the menu has no Ideas, Games, Alpha/Beta, game Feedback, Scores, or Arcade entries');
 check(str_contains($ownerPage, 'action="/admin/logout.php"'), 'log out still posts to the logout action');
 check(str_contains($ownerPage, 'name="csrf"'), 'log out still sends the CSRF token');
 check(str_contains($ownerPage, '>Log out</span>'), 'log out keeps its label');
 
-$labels = ['Consulting', 'Site', 'Software', 'Arcade'];
+$labels = ['Consulting', 'Site', 'Software'];
 $cursor = 0;
 $orderOk = true;
 foreach ($labels as $label) {
@@ -88,15 +88,14 @@ foreach ($labels as $label) {
     }
     $cursor = $at + 1;
 }
-check($orderOk, 'group headings run Consulting, Site, Software, Arcade');
+check($orderOk, 'group headings run Consulting, Site, Software');
 $siteAt = strpos($ownerPage, 'data-group="site"');
 $softwareAt = strpos($ownerPage, 'data-group="software"');
-$arcadeAt = strpos($ownerPage, 'data-group="arcade"');
-check(is_int($siteAt) && is_int($softwareAt) && is_int($arcadeAt) && $softwareAt > $siteAt && preg_match('/data-group="[a-z]+"/', substr($ownerPage, $siteAt + 1, $softwareAt - $siteAt - 1)) === 0, 'Software sits directly below Site');
-check(is_int($arcadeAt) && preg_match_all('/data-group="(consulting|site|software)"/', substr($ownerPage, $arcadeAt)) === 0, 'Arcade is the last group');
-check(strpos($ownerPage, '>Log out</span>') > strpos($ownerPage, 'href="/admin/scores.php"'), 'Log out ends the menu, after Arcade');
+check(is_int($siteAt) && is_int($softwareAt) && $softwareAt > $siteAt && preg_match('/data-group="[a-z]+"/', substr($ownerPage, $siteAt + 1, $softwareAt - $siteAt - 1)) === 0, 'Software sits directly below Site');
+check(is_int($softwareAt) && preg_match_all('/data-group="(consulting|site)"/', substr($ownerPage, $softwareAt)) === 0, 'Software is the last group');
+check(strpos($ownerPage, '>Log out</span>') > strpos($ownerPage, 'Coming later'), 'Log out ends the menu, after Software');
 
-$links = ['Home', 'Inquiries', 'Contacts', 'Roadmap', 'Users', 'Activity', 'Notes', 'To-dos', 'Settings', 'Coming later', 'Scores', 'Log out'];
+$links = ['Home', 'Inquiries', 'Contacts', 'Roadmap', 'Users', 'Activity', 'Notes', 'To-dos', 'Settings', 'Coming later', 'Log out'];
 $cursor = strpos($ownerPage, 'id="admin-menu-panel"');
 $linkOrder = is_int($cursor);
 foreach ($links as $label) {
@@ -124,7 +123,7 @@ check(str_contains($roadmapMenu, '>Site</h2>'), 'a person who can see the Roadma
 check(str_contains($roadmapMenu, 'href="/admin/roadmap.php" aria-current="page"'), 'Roadmap stays current for that person');
 check(!str_contains($roadmapMenu, '>Notes<'), 'notes stay hidden without that permission');
 check(!str_contains($roadmapMenu, '>To-dos<'), 'to-dos stay hidden without that permission');
-check(!str_contains($roadmapMenu, '>Arcade</h2>') && !str_contains($roadmapMenu, '>Games<'), 'the Arcade group is omitted when it would be empty');
+check(!str_contains($roadmapMenu, '>Arcade</h2>') && !str_contains($roadmapMenu, '>Games<') && !str_contains($roadmapMenu, '>Scores<'), 'the Arcade group is gone');
 check(!str_contains($roadmapMenu, '>Software</h2>') && !str_contains($roadmapMenu, 'Coming later'), 'Software stays hidden for a team member');
 check(!str_contains($roadmapMenu, '>Users<') && !str_contains($roadmapMenu, '>Activity<') && !str_contains($roadmapMenu, '>Alpha/Beta<') && !str_contains($roadmapMenu, '>Scores<'), 'owner and other gated links stay hidden');
 check(!str_contains($roadmapMenu, '>Consulting</h2>') && !str_contains($roadmapMenu, '>Inquiries<'), 'Inquiries stay hidden without the consulting permission');
@@ -150,12 +149,12 @@ $arcadeOnly = [
         'leaderboards' => 1,
     ],
 ];
-$arcadeMenu = tylilo_admin_menu_html($arcadeOnly, '/admin/scores.php');
-check(str_contains($arcadeMenu, '>Arcade</h2>') && str_contains($arcadeMenu, '>Scores<') && !str_contains($arcadeMenu, '>Alpha/Beta<') && !str_contains($arcadeMenu, '>Feedback<'), 'an arcade-only person still sees Arcade and Scores, and nothing about the games that moved');
-check(!str_contains($arcadeMenu, '>Games<'), 'an arcade-only person does not see the owner Games page');
-check(!str_contains($arcadeMenu, '>Software</h2>') && !str_contains($arcadeMenu, 'Coming later'), 'an arcade-only person does not see Software');
-check(!str_contains($arcadeMenu, '>Consulting</h2>') && !str_contains($arcadeMenu, 'href="/admin/inquiries.php"'), 'an arcade-only person does not see Inquiries in the menu');
-check(!str_contains($arcadeMenu, 'href="/admin/contacts.php"') && !str_contains($arcadeMenu, '>Contacts<'), 'an arcade-only person does not see Contacts in the menu');
+$arcadeMenu = tylilo_admin_menu_html($arcadeOnly, '/admin/');
+check(!str_contains($arcadeMenu, '>Arcade</h2>') && !str_contains($arcadeMenu, '>Scores<') && !str_contains($arcadeMenu, '>Alpha/Beta<') && !str_contains($arcadeMenu, '>Feedback<'), 'a leftover arcade permission no longer opens Arcade or Scores');
+check(!str_contains($arcadeMenu, '>Games<'), 'a leftover arcade permission does not see the owner Games page');
+check(!str_contains($arcadeMenu, '>Software</h2>') && !str_contains($arcadeMenu, 'Coming later'), 'a leftover arcade permission does not see Software');
+check(!str_contains($arcadeMenu, '>Consulting</h2>') && !str_contains($arcadeMenu, 'href="/admin/inquiries.php"'), 'a leftover arcade permission does not see Inquiries in the menu');
+check(!str_contains($arcadeMenu, 'href="/admin/contacts.php"') && !str_contains($arcadeMenu, '>Contacts<'), 'a leftover arcade permission does not see Contacts in the menu');
 check(str_contains($plainMenu, 'href="/admin/" aria-current="page"'), 'Home is current on the admin index');
 check(!str_contains($plainMenu, '>Arcade</h2>') && !str_contains($plainMenu, '>Consulting</h2>') && !str_contains($plainMenu, '>Software</h2>'), 'Arcade, Consulting, and Software stay hidden without those permissions');
 check(str_contains($plainMenu, '>Site</h2>') && str_contains($plainMenu, '>Settings<') && str_contains($plainMenu, '>Log out</span>'), 'a person with no section permissions still sees Site, Settings, and Log out');
@@ -168,14 +167,14 @@ $dashOwner = tylilo_admin_dashboard_html([
     'disabled' => 0,
     'permissions' => [],
 ]);
-check(str_contains($dashOwner, 'data-dash="consulting"') && str_contains($dashOwner, 'data-dash="software"') && str_contains($dashOwner, 'data-dash="arcade"') && str_contains($dashOwner, 'data-dash="site"'), 'the owner dashboard has a card for each group');
+check(str_contains($dashOwner, 'data-dash="consulting"') && str_contains($dashOwner, 'data-dash="software"') && str_contains($dashOwner, 'data-dash="site"') && !str_contains($dashOwner, 'data-dash="arcade"'), 'the owner dashboard has a card for each group and no Arcade card');
 check(str_contains($dashOwner, '<blockquote class="admin-verse"><p>“Whatever you do, work at it with all your heart, as working for the Lord, not for human masters,”</p><cite>Colossians 3:23 NIV</cite></blockquote>'), 'the dashboard opens with the Colossians 3:23 NIV verse');
 check(!str_contains($dashOwner, '<h2>“Whatever you do') && !str_contains($dashOwner, '<h3>“Whatever you do'), 'the verse is not a heading');
 check(str_starts_with($dashOwner, '<blockquote class="admin-verse">'), 'the verse sits at the top of the dashboard');
 check(str_contains($dashOwner, 'Castmaker and other tools will appear here'), 'the Software card is a coming-later note');
 $dashArcade = tylilo_admin_dashboard_html($arcadeOnly);
-check(str_contains($dashArcade, 'data-dash="arcade"') && str_contains($dashArcade, 'data-dash="site"'), 'an arcade-only person sees Arcade and Site cards');
-check(!str_contains($dashArcade, 'data-dash="consulting"') && !str_contains($dashArcade, 'data-dash="software"'), 'an arcade-only person does not see Consulting or Software cards');
+check(!str_contains($dashArcade, 'data-dash="arcade"') && str_contains($dashArcade, 'data-dash="site"'), 'a leftover arcade permission sees the Site card and no Arcade card');
+check(!str_contains($dashArcade, 'data-dash="consulting"') && !str_contains($dashArcade, 'data-dash="software"'), 'a leftover arcade permission does not see Consulting or Software cards');
 $dashPlain = tylilo_admin_dashboard_html($plain);
 check(str_contains($dashPlain, 'data-dash="site"') && !str_contains($dashPlain, 'data-dash="arcade"') && !str_contains($dashPlain, 'data-dash="consulting"'), 'a person with no section permissions only gets the Site card');
 

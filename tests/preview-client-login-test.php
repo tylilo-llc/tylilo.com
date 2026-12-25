@@ -83,7 +83,7 @@ check(tylilo_preview_login() === 'client', 'the preview knows a request came fro
 $_SERVER['REMOTE_USER'] = 'someone';
 check(tylilo_preview_login() === '', 'unknown names are ignored');
 $php = '';
-foreach (['admin/_init.php', 'includes/admin.php', 'includes/roadmap.php', 'api/roadmap.php', 'api/scores.php'] as $f) {
+foreach (['admin/_init.php', 'includes/admin.php', 'includes/roadmap.php', 'api/roadmap.php'] as $f) {
     $php .= (string) file_get_contents($root . '/' . $f);
 }
 check(!str_contains($php, 'REMOTE_USER') && !str_contains($php, 'PHP_AUTH_USER') && !str_contains($php, 'tylilo_preview_login'), 'the admin and APIs never trust the Basic auth user');

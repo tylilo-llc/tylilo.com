@@ -48,33 +48,31 @@ if ($uri === '/otradio/index.php' && TYLILO_OTRADIO_ENABLED) {
     exit;
 }
 // UDLR moved to udlr.games. Same rules as /.htaccess (live site PRs #126, #128,
-// #129, #130). /arcade/migrate/ stays here.
-if (preg_match('#^/arcade/migrate(/|$)#', $uri) !== 1) {
-    if ($uri === '/arcade/early.php') {
-        $slug = preg_match('/(?:^|&)game=(crash-cars|jumpy-jumperton|starbase-defender)(?:&|$)/', $_SERVER['QUERY_STRING'] ?? '', $earlyGame) === 1 ? $earlyGame[1] . '/' : '';
-        header('Location: https://udlr.games/alpha/' . $slug, true, 301);
-        exit;
-    }
-    if (preg_match('#^/arcade/?$#', $uri) === 1 || preg_match('#^/arcade/index\.(html|php)$#', $uri) === 1) {
-        header('Location: https://udlr.games/' . $querySuffix(), true, 301);
-        exit;
-    }
-    if (preg_match('#^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(?:/index\.(?:html|php))?/?$#', $uri, $movedGame) === 1) {
-        header('Location: https://udlr.games/' . $movedGame[1] . '/' . $querySuffix(), true, 301);
-        exit;
-    }
-    if (preg_match('#^/arcade/(crash-cars|jumpy-jumperton|starbase-defender)(?:/index\.(?:html|php))?/?$#', $uri, $alphaGame) === 1) {
-        header('Location: https://udlr.games/alpha/' . $alphaGame[1] . '/' . $querySuffix(), true, 301);
-        exit;
-    }
-    if ($uri === '/admin/ideas.php') {
-        header('Location: https://udlr.games/admin/ideas/' . $querySuffix(), true, 301);
-        exit;
-    }
-    if ($uri === '/admin/feedback.php') {
-        header('Location: https://udlr.games/admin/feedback/' . $querySuffix(), true, 301);
-        exit;
-    }
+// #129, #130). /arcade/migrate/ is retired and follows the Arcade home redirect.
+if ($uri === '/arcade/early.php') {
+    $slug = preg_match('/(?:^|&)game=(crash-cars|jumpy-jumperton|starbase-defender)(?:&|$)/', $_SERVER['QUERY_STRING'] ?? '', $earlyGame) === 1 ? $earlyGame[1] . '/' : '';
+    header('Location: https://udlr.games/alpha/' . $slug, true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/?$#', $uri) === 1 || preg_match('#^/arcade/index\.(html|php)$#', $uri) === 1 || preg_match('#^/arcade/migrate(?:/index\.html)?/?$#', $uri) === 1) {
+    header('Location: https://udlr.games/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/(solitaire|red-rain|pop-spiral|jungle-rescue)(?:/index\.(?:html|php))?/?$#', $uri, $movedGame) === 1) {
+    header('Location: https://udlr.games/' . $movedGame[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
+if (preg_match('#^/arcade/(crash-cars|jumpy-jumperton|starbase-defender)(?:/index\.(?:html|php))?/?$#', $uri, $alphaGame) === 1) {
+    header('Location: https://udlr.games/alpha/' . $alphaGame[1] . '/' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/admin/ideas.php') {
+    header('Location: https://udlr.games/admin/ideas/' . $querySuffix(), true, 301);
+    exit;
+}
+if ($uri === '/admin/feedback.php') {
+    header('Location: https://udlr.games/admin/feedback/' . $querySuffix(), true, 301);
+    exit;
 }
 
 if ($uri !== '/' && is_file($path)) {

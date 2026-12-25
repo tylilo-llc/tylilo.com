@@ -111,8 +111,8 @@ check(($ryan['tylilo'] ?? '') !== '', 'the owner can sign in for the test');
 
 [$status, $admin] = http('GET', '/admin/', $ryan, [], $basic);
 check($status === 200 && str_contains($admin, 'data-app-nav-collapse') && str_contains($admin, 'data-app-nav-open') && str_contains($admin, 'tylilo-admin-sidebar'), 'the admin page has a collapse control and a saved-state hook');
-check(str_contains($admin, 'class="app-nav-icon"') && str_contains($admin, '>Home</span>') && str_contains($admin, '>Consulting</h2>') && str_contains($admin, '>Arcade</h2>'), 'the admin sidebar keeps group headings and icons');
-check(strpos($admin, '>Site</h2>') < strpos($admin, '>Software</h2>') && strpos($admin, '>Software</h2>') < strpos($admin, '>Arcade</h2>'), 'Software stays below Site, and Arcade is last');
+check(str_contains($admin, 'class="app-nav-icon"') && str_contains($admin, '>Home</span>') && str_contains($admin, '>Consulting</h2>') && str_contains($admin, '>Software</h2>'), 'the admin sidebar keeps group headings and icons');
+check(strpos($admin, '>Site</h2>') < strpos($admin, '>Software</h2>') && !str_contains($admin, '>Arcade</h2>'), 'Software stays below Site, and Arcade is gone');
 
 $accountId = 0;
 foreach (tylilo_clients_read()['accounts'] as $account) {
