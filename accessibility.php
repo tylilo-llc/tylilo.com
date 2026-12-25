@@ -43,7 +43,7 @@ require __DIR__ . '/includes/head.php';
           <li>Animation is reduced when your device asks for that.</li>
         </ul>
         <h2>Games in the Arcade</h2>
-        <p>The Arcade pages, menus, and leaderboards follow the same standard as the rest of the site. The games themselves are different. Many depend on fast reactions, precise timing, color, motion, and sound, and some of those can't change without changing the game.</p>
+        <p>UDLR games now run on <a href="https://udlr.games/">udlr.games</a>. Requests for the old Arcade addresses on this site redirect there. The games themselves are different from these pages. Many depend on fast reactions, precise timing, color, motion, and sound, and some of those can't change without changing the game.</p>
         <p>In our UDLR games, we put playability first. We add accessibility features where they fit, like keyboard controls, pause, and sound toggles, but we won't add one if it would make the game worse to play. If something in a game gets in your way, please tell us anyway. We read every note.</p>
       </article>
     </div>

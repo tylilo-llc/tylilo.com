@@ -96,34 +96,9 @@ The full rules and the pre-merge checklist (axe or pa11y, Lighthouse accessibili
 
 ## Arcade
 
-Games live under `arcade/`, one folder per game. The page at `/arcade/` reads a small array at the top of `arcade/index.php`. To add a game, add one entry there (title, description, URL, artwork) and put the files in `arcade/<slug>/`:
+UDLR games moved to [udlr.games](https://udlr.games/). `/arcade/` and the old game URLs 301 there. Keep those redirects, including `/arcade/migrate/`, the Alpha game redirects, `/admin/ideas.php`, and `/admin/feedback.php`. The retired scores API, migrate page, and idea/feedback file helpers are no longer in this repo. Older scores and idea/feedback files may still sit in private HostM storage until a separate cleanup. `/privacy` describes what this site still collects.
 
-```
-arcade/solitaire/index.html         Klondike Solitaire
-arcade/solitaire/cover-400.webp     Tile cover, 400×300
-arcade/solitaire/cover-800.webp     Tile cover, 800×600
-arcade/red-rain/index.html          Red Rain
-arcade/red-rain/cover-400.webp      Tile cover, 400×300
-arcade/red-rain/cover-800.webp      Tile cover, 800×600
-arcade/pop-spiral/index.html        Pop Spiral
-arcade/pop-spiral/cover-400.webp    Tile cover, 400×300
-arcade/pop-spiral/cover-800.webp    Tile cover, 800×600
-arcade/jungle-rescue/index.html     Jungle Rescue
-arcade/jungle-rescue/cover-400.webp Tile cover, 400×300
-arcade/jungle-rescue/cover-800.webp Tile cover, 800×600
-```
-
-Each new game adds `arcade/<slug>/cover-400.webp` and `cover-800.webp`. The tile shows the 400 image, with the 800 image in `srcset` for a denser screen, above the game name. The whole tile is the link. The name is the accessible text, so the image alt stays empty. The one-line description stays in the page for search and screen readers, visually hidden on the tile.
-
-Every game opens in the same tab. The tile link does not use `target="_blank"`, and it has no new-window hint or window icon. The homepage Arcade tile also opens `/arcade/` in the same tab. Game links are prefetched, not prerendered, so the game does not start running in the background.
-
-`index.html` is the whole game. It is maintained elsewhere and replaced as a unit, so leave the file as it arrives. Do not reformat it or point it at other hosts. The folder is served as `/arcade/<slug>/` with or without the trailing slash. `DirectoryIndex` lists `index.html` after `index.php`, so a game folder is not blocked by the PHP index used on the rest of the site.
-
-Red Rain stores music and mute, difficulty, options, and high scores in the browser’s local storage, and the last name entered for the leaderboard under `redRainLbName`. Solitaire stores its draw mode under `klondike.draw`, stats under `klondike.stats` (games played and won, streaks, best score and time for each draw mode, and whether a game is in progress; no personal data), sound on or off under `klondike.muted`, and the last name saved to the leaderboard under `klondike.lbName`. Pop Spiral stores a best score under `popSpiral.best`, its settings under `popSpiral.settings.v1`, and the last name saved to the leaderboard under `popSpiral.playerName`. That name fills in the name box the next time, and Pop Spiral can submit a score to the shared leaderboard. Jungle Rescue stores `jungleRescueOpts`, `jungleRescueDiff`, `jungleRescueHi`, `jungleRescueBestDist` and `jungleRescueBestDist2` through `jungleRescueBestDist20`, `jungleRescueUnlocked`, `jungleRescueBeat`, `jungleRescueCards`, and the last name used to save a score under `jungleRescueName`. Options → Reset Progress clears Unlocked, Beat, and Cards. It does not use session storage, cookies, or IndexedDB. None of that on-device storage is sent to Tylilo, and the games do not load scripts, images, or fonts from another site. `/privacy` says so. If a future game stores something else, or starts loading a third-party file, update that section and its effective date.
-
-The shared leaderboard is `/api/scores.php`. Each Arcade tile has a Top scores button under the link. Game files are still not edited here. A maintainer’s bot calls the API from the game page. The exact request and response shapes, board ids, and limits are in [AGENTS.md](AGENTS.md). Scores are stored outside the web root when the host allows it (`tylilo-data/` beside the site), otherwise in `data/`, which is not served and is excluded from the FTP deploy. The site stores the chosen name, score, game, board, and time. It stores a hash of the network address for rate limiting, not the address. `/privacy` describes that.
-
-The homepage has an Arcade tile between About and Contact. It opens this page in the same tab. The footer links to Arcade as well.
+The homepage has an Arcade tile between About and Contact. It opens `/arcade/` in the same tab, which then redirects. The footer links to Arcade as well.
 
 ## OTRadio
 

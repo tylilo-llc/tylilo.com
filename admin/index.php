@@ -89,7 +89,7 @@ if ($user !== null) {
     if (tylilo_admin_is_owner($user)) {
         $html .= '<p>Notes, the to-do list, users, and game versions are in the menu.</p>';
     } else {
-        $html .= '<p>Your notes, to-dos, feedback, and ideas are in the menu.</p>';
+        $html .= '<p>Your notes and to-dos are in the menu.</p>';
     }
     $html .= '</div>';
     tylilo_admin_layout('Admin', $html);

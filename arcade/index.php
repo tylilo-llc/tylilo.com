@@ -16,9 +16,8 @@ header('Cache-Control: no-store, private');
  * that file; drop a new version in unchanged. Do not edit it here.
  * Artwork is decorative: the tile name is the accessible text.
  * Games open in the same tab. Do not add target="_blank".
- * The Top scores button sits after the link, inside the
- * article, and is not part of the link. Its data-game value is the
- * leaderboard slug in includes/scores.php.
+ * Game tiles stay in this file for the stored Arcade page. Public
+ * /arcade/ requests 301 to udlr.games.
  *
  * ALPHA/BETA GAMES
  * Listed in a section below the main tiles when at least one is
@@ -163,6 +162,5 @@ require __DIR__ . '/../includes/head.php';
         'hasPart' => $gameParts,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_THROW_ON_ERROR) ?>
   </script>
-  <script src="<?= tylilo_e(tylilo_asset('/assets/js/scores.js')) ?>" defer></script>
 <?php $pageA2hs = true; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
