@@ -80,7 +80,7 @@ function tylilo_client_gate_route(string $requestUri, string $root, string $quer
         return ['type' => 'self'];
     }
     // The Arcade has nothing to do with consulting: client accounts never see it
-    // (games, early builds, the beta folder, or the scores API).
+    // (old game addresses or the beta folder).
     if (preg_match('#^/(arcade|beta)([/.]|$)#i', $uri) === 1) {
         return ['type' => 'deny', 'reason' => 'arcade'];
     }

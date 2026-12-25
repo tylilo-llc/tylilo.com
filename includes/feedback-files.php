@@ -112,7 +112,7 @@ function tylilo_feedback_files_dir(): string
     if (!is_file($htaccess)) {
         file_put_contents(
             $htaccess,
-            "# Feedback attachments are served only through admin/feedback-file.php.\n"
+            "# Feedback attachments are served only through the client and admin feedback file pages.\n"
             . "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n"
             . "<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n",
             LOCK_EX
@@ -443,51 +443,10 @@ function tylilo_feedback_is_previewable_image(string $stored): bool
     return in_array($ext, ['png', 'jpg', 'gif', 'webp'], true);
 }
 
-/**
- * @param array<string, mixed> $me
- * @param array<string, mixed> $item
- */
-function tylilo_feedback_can_view(array $me, array $item): bool
-{
-    if (tylilo_admin_is_owner($me)) {
-        return true;
-    }
-
-    return (int) ($item['user_id'] ?? 0) === (int) ($me['id'] ?? 0);
-}
-
 function tylilo_feedback_post_too_large(): bool
 {
     return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
         && $_POST === []
         && $_FILES === []
         && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
-}
-
-/**
- * @param array<string, mixed> $item
- */
-function tylilo_feedback_attachments_html(array $item): string
-{
-    $files = tylilo_feedback_attachments($item);
-    if ($files === []) {
-        return '';
-    }
-    $id = (int) $item['id'];
-    $html = '<ul class="feedback-files">';
-    foreach ($files as $file) {
-        $href = '/admin/feedback-file.php?id=' . $id . '&file=' . rawurlencode($file['stored']);
-        $html .= '<li>';
-        if (tylilo_feedback_is_previewable_image($file['stored'])) {
-            $html .= '<a class="feedback-thumb" href="' . tylilo_e($href) . '"><img src="' . tylilo_e($href . '&thumb=1') . '" alt="" width="160" height="160"></a>';
-        }
-        $label = $file['name'];
-        if ($file['size'] > 0) {
-            $label .= ' (' . tylilo_feedback_size_label($file['size']) . ')';
-        }
-        $html .= '<a href="' . tylilo_e($href) . '">' . tylilo_e($label) . '</a></li>';
-    }
-    $html .= '</ul>';
-
-    return $html;
 }

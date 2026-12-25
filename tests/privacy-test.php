@@ -25,7 +25,7 @@ require $root . '/privacy.php';
 $html = (string) ob_get_clean();
 $text = html_entity_decode(strip_tags($html), ENT_QUOTES);
 
-check(str_contains($text, 'Effective date: December 5, 2026') && str_contains($text, 'Last updated: December 5, 2026'), 'shows an effective date and a last-updated date');
+check(str_contains($text, 'Effective date: December 25, 2026') && str_contains($text, 'Last updated: December 25, 2026'), 'shows an effective date and a last-updated date');
 check(str_contains($html, 'id="client-accounts"') && str_contains($text, 'password hash') && str_contains($text, 'tylilo_client') && str_contains($text, 'have your client account and record deleted'), 'covers client accounts: what is stored, sign-in data, and deletion');
 check(str_contains($text, 'Requests from your account') && str_contains($text, 'Ask us') && str_contains($text, 'Later the same day: added that signed-in clients can change'), 'covers client self-edits and requests from Ask us');
 check(str_contains($html, 'id="dnt"') && str_contains($text, 'Do Not Track') && str_contains($text, 'does not change what it does'), 'says how Do Not Track signals are handled');
@@ -39,7 +39,7 @@ check(preg_match('/CCPA|GDPR|CalOPPA|European Economic Area|California/', $text)
 foreach (['tyliloInquiryDraft', 'tylilo-theme', 'tyliloA2hsDismissed', 'redRainLbName', 'klondike.lbName', 'popSpiral.playerName', 'jungleRescueLbQueue', 'jjHi', 'crashcars.settings.v1'] as $key) {
     check(str_contains($html, $key), 'still names the leftover ' . $key . ' key');
 }
-check(str_contains($text, 'moved to udlr.games and are no longer on this site') && str_contains($html, '/arcade/migrate/') && str_contains($text, 'Saved arcade scores') && str_contains($text, 'December 5, 2026: the UDLR Arcade moved to udlr.games'), 'says the Arcade moved, what the handoff page does, and what is kept');
+check(str_contains($text, 'moved to udlr.games and are no longer on this site') && str_contains($html, '/arcade/migrate/') && str_contains($text, 'Saved arcade scores') && str_contains($text, 'December 25, 2026: the remaining UDLR pieces left this site') && str_contains($text, 'December 5, 2026: the UDLR Arcade moved to udlr.games'), 'says the Arcade moved, that the handoff page is gone, and that scores are no longer served');
 check(!str_contains($text, 'Add to Home Screen note on the Arcade page') && !str_contains($text, 'Open Ideas') && !str_contains($text, 'can open Ideas'), 'no longer describes the Arcade, Alpha/Beta tab or Ideas page as part of this site');
 check(str_contains($html, 'id="connected-tools"') && str_contains($text, 'drive.file') && str_contains($text, 'encrypted') && str_contains($text, 'Limited Use') && str_contains($text, 'Disconnect') && str_contains($text, 'Connected tools (team accounts)') && str_contains($text, 'such as Google). We do not sell it'), 'explains connected tools: Google Docs scope, encrypted tokens, who receives it, and disconnecting');
 check(str_contains($text, 'December 4, 2026: added Connected tools'), 'notes the connected tools change');

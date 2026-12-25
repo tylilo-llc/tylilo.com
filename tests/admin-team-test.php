@@ -26,7 +26,7 @@ function check(bool $ok, string $label): void
 }
 
 $defaults = tylilo_admin_default_permissions();
-check($defaults['notes'] === 1 && !isset($defaults['feedback']) && !isset($defaults['ideas']) && !isset($defaults['beta']) && $defaults['leaderboards'] === 0 && ($defaults['inquiries.view'] ?? 1) === 0, 'new invites default to notes only, with Inquiries and the game permissions off');
+check($defaults['notes'] === 1 && !isset($defaults['feedback']) && !isset($defaults['ideas']) && !isset($defaults['beta']) && !isset($defaults['leaderboards']) && ($defaults['inquiries.view'] ?? 1) === 0, 'new invites default to notes only, with Inquiries and the game permissions off');
 
 tylilo_admin_with(static function (array $data): array {
     $data['users'][] = [
@@ -79,7 +79,7 @@ $catalogKeys = [];
 foreach (tylilo_admin_permission_catalog() as $group) {
     $catalogKeys = array_merge($catalogKeys, array_keys($group));
 }
-check(!array_intersect(['ideas', 'feedback', 'beta', 'arcade_publish'], $catalogKeys), 'the Users page no longer offers game ideas, game feedback, or Alpha/Beta permissions');
+check(!array_intersect(['ideas', 'feedback', 'beta', 'arcade_publish', 'leaderboards'], $catalogKeys), 'the Users page no longer offers game ideas, game feedback, Alpha/Beta, or leaderboard permissions');
 check(is_array($member) && !tylilo_admin_is_owner($member), 'a member is not the owner');
 
 $data = tylilo_admin_with(static fn (array $stored): array => $stored);
@@ -87,15 +87,6 @@ $ownerNotes = array_values(array_filter($data['notes'], static fn (array $note):
 $memberNotes = array_values(array_filter($data['notes'], static fn (array $note): bool => (int) $note['user_id'] === 2));
 check(count($ownerNotes) === 1 && $ownerNotes[0]['title'] === 'Owner note', 'owner notes stay on the owner');
 check(count($memberNotes) === 1 && $memberNotes[0]['title'] === 'Sam note', 'team notes stay on that person');
-
-$png = imagecreatetruecolor(2, 2);
-$path = $dir . '/tiny.png';
-imagepng($png, $path);
-check(tylilo_admin_idea_image_extension($path, 100) === 'png', 'a small PNG is an allowed idea picture');
-file_put_contents($dir . '/bad.txt', '<?php echo 1;');
-check(tylilo_admin_idea_image_extension($dir . '/bad.txt', 12) === '', 'a text file is not an allowed idea picture');
-check(tylilo_admin_idea_image_extension($path, 3000000) === '', 'a picture over 2 MB is rejected');
-
 
 $hash = tylilo_admin_hash_password('correct horse battery staple');
 check(str_starts_with($hash, '$argon2id$') || str_starts_with($hash, '$2y$'), 'passwords use argon2id or bcrypt');

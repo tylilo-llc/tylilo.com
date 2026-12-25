@@ -46,7 +46,7 @@ The form posts to `contact.php`. The server checks Cloudflare Turnstile before t
 
 - Turnstile’s public sitekey is in the homepage. The secret is not in this repository. Deploy writes it from the GitHub Actions secret `TURNSTILE_SECRET` beside the web root and also into `data/turnstile.php` and `tylilo-data/turnstile.php` under `FTP_SERVER_DIR`. PHP checks those paths, `DOCUMENT_ROOT`, and the account home, and uses the first file it can read. `data/` and `tylilo-data/` are not served. If that secret is missing, the form rejects the message. A failed check appends Cloudflare's error-codes, the hostname, and the action to `turnstile.log` in that same private directory. The log does not contain the secret or the visitor's token. The widget stays hidden unless Cloudflare asks the visitor to interact.
 - Local tests can set `TURNSTILE_SITEKEY` and `TURNSTILE_SECRET` to Cloudflare’s dummy keys. Do not put those dummy values in `config.php`.
-- The private admin area is `/admin`. There is no public sign-up. The first admin is created at `/admin/setup` with the GitHub Actions secret `ADMIN_SETUP_CODE`. Deploy writes `admin-setup.php` to the same places as the Turnstile secret, and the setup page reads the first one PHP can open. That page closes once an admin exists. Notes, to-dos, and game versions are stored in `admin.sqlite` in the private data directory, which the FTP deploy does not upload.
+- The private admin area is `/admin`. There is no public sign-up. The first admin is created at `/admin/setup` with the GitHub Actions secret `ADMIN_SETUP_CODE`. Deploy writes `admin-setup.php` to the same places as the Turnstile secret, and the setup page reads the first one PHP can open. That page closes once an admin exists. Notes and to-dos are stored in `admin.sqlite` in the private data directory, which the FTP deploy does not upload.
 - The shared roadmap is `/admin/roadmap.php` (permission `roadmap`). The assistant reads and writes it through `/api/roadmap.php` with the GitHub Actions secret `ROADMAP_API_TOKEN` (32 or more random characters); without that secret the API refuses every request. See the Roadmap section in `AGENTS.md`.
 - A hidden field (`ty_extra`) is a honeypot. People never see it. If it is filled in, the submission is discarded and the page still says thank you, so a bot is not told it was blocked.
 - Name, email, and message are required. The email must look like an email. The message can be up to 5,000 characters.
@@ -60,7 +60,6 @@ Nothing secret is stored in this repository.
 index.php                 Homepage
 accessibility.php         Accessibility statement
 privacy.php               Privacy policy
-arcade/migrate/index.html Saved-data handoff page for players moving to udlr.games
 arcade/crash-cars/.htaccess  Redirect only (the folder had its own rewrite)
 404.php                   Missing-page page
 contact.php               Form handler
@@ -101,8 +100,9 @@ The UDLR Arcade lives at https://udlr.games/ and is no longer part of this site 
 - The four live games (`solitaire`, `red-rain`, `pop-spiral`, `jungle-rescue`) go to `https://udlr.games/<slug>/`.
 - The Alpha games (`crash-cars`, `jumpy-jumperton`, `starbase-defender`) and `arcade/early.php` go to `https://udlr.games/alpha/...`.
 - `/admin/ideas.php` and `/admin/feedback.php` go to `https://udlr.games/admin/ideas/` and `/admin/feedback/`.
+- `/arcade/migrate/` goes to `https://udlr.games/`.
 
-Kept on purpose until UDLR Site says otherwise: `/arcade/migrate/` (a page that copies a player's saved game data from this browser to udlr.games, exempt from every redirect), `/api/scores.php` with the score data and the admin Scores page (never delete LOGAN's 187,100 score), `admin/idea-image.php` and `admin/feedback-file.php`, and all stored game ideas and feedback. See the Arcade section of [AGENTS.md](AGENTS.md).
+The scores API, the admin Scores page, and the idea-image and game-feedback file helpers are gone from this site. Consulting client feedback stays. See the Arcade section of [AGENTS.md](AGENTS.md).
 
 ## OTRadio
 

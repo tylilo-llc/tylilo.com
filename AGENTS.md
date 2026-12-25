@@ -33,88 +33,15 @@ The homepage Testimonials section reads `tylilo_testimonials()` in `includes/tes
 
 ## Arcade (moved to udlr.games)
 
-The UDLR Arcade moved to https://udlr.games/ and is gone from this site, public and admin. Ryan: "when UDLR.games takes over the link on the live Tylilo site will redirect to there" and "the preview site public/admin will no longer have anythign to do with udlr". Done in two steps on the preview (roadmap #68, #91): the four live games on Dec 5, 2026 (PR #127), then the Alpha games, `early.php`, the Arcade page and the admin game pages (UDLR Site confirmed the Alpha move at 8:24 AM ET).
+The UDLR Arcade moved to https://udlr.games/ and is gone from this site, public and admin. Ryan: "when UDLR.games takes over the link on the live Tylilo site will redirect to there" and "the preview site public/admin will no longer have anythign to do with udlr". Done in steps on the preview (roadmap #68, #91): the four live games on Dec 5, 2026 (PR #127), then the Alpha games, `early.php`, the Arcade page and the admin game pages, then the remaining scores, migrate, and idea/feedback helpers on Dec 25, 2026 with Ryan's approval.
 
-- **Redirects.** `/.htaccess` and `router.php` carry the same 301s as the live site (PRs #126, #128, #129, #130): `/arcade/` and `/arcade/index.(html|php)` to `https://udlr.games/`; the four live slugs to `https://udlr.games/<slug>/`; `crash-cars`, `jumpy-jumperton`, `starbase-defender` to `https://udlr.games/alpha/<slug>/`; `arcade/early.php` to `https://udlr.games/alpha/` (or `.../alpha/<game>/` when `?game=` names one); `/admin/ideas.php` and `/admin/feedback.php` to `https://udlr.games/admin/ideas/` and `.../feedback/`. The first Arcade rule exempts `/arcade/migrate/`. `arcade/crash-cars/.htaccess` stays (a one-line redirect) because that folder once had its own rewrite that bypassed the site-wide rules. Keep these rules until UDLR Site says otherwise, and keep `tests/canonical-redirects-test.php` in step.
-- **Keep.** `/arcade/migrate/` (saved-data handoff page, copied unchanged from the live site, PRs #115 and #125), `/api/scores.php`, `includes/scores.php`, the score data and the admin Scores page under the Arcade menu group (never delete LOGAN's 187,100 score), `admin/idea-image.php`, `admin/feedback-file.php`, `includes/feedback-files.php`, and every stored idea, feedback item, version row and attachment. The stored data is not shown or edited anywhere on this site now. Do not drop tables or files. The `udlr-scores-export-once` and `udlr-ideas-feedback-export-once` branches stay.
-- **Gone.** `arcade/index.php`, `arcade/early.php`, the game folders, the `beta/` game folder (the deploy step that uploads it is a no-op when the folder is missing), `includes/beta.php`, `includes/beta-arcade.php`, the admin Games, Alpha/Beta, Ideas and Game feedback pages, the Arcade link in the footer, `assets/js/scores.js`, `a2hs.js`, the arcade and ideas CSS, and the Ideas, game Feedback, Alpha/Beta and Arcade-visibility permissions on the Users page (stored permission values are left as they are). The public site is the consulting site only. `site.webmanifest` and the iOS home-screen title now say Tylilo, not UDLR Arcade.
-- **Not the same thing.** `/admin/client-feedback.php` (consulting client feedback) and the Roadmap "Add to roadmap" box stay. The ideas helpers in `includes/admin-access.php` (normalizing a stored idea, the picture helpers) stay with the data they read.
+- **Redirects.** `/.htaccess` and `router.php` carry the same 301s as the live site (PRs #126, #128, #129, #130): `/arcade/` and `/arcade/index.(html|php)` to `https://udlr.games/`; the four live slugs to `https://udlr.games/<slug>/`; `crash-cars`, `jumpy-jumperton`, `starbase-defender` to `https://udlr.games/alpha/<slug>/`; `arcade/early.php` to `https://udlr.games/alpha/` (or `.../alpha/<game>/` when `?game=` names one); `/admin/ideas.php` and `/admin/feedback.php` to `https://udlr.games/admin/ideas/` and `.../feedback/`. `/arcade/migrate/` now 301s to `https://udlr.games/` as well. `arcade/crash-cars/.htaccess` stays (a one-line redirect) because that folder once had its own rewrite that bypassed the site-wide rules. Keep these rules until UDLR Site says otherwise, and keep `tests/canonical-redirects-test.php` in step.
+- **Gone.** `arcade/index.php`, `arcade/early.php`, the game folders, `/arcade/migrate/`, `/api/scores.php`, `includes/scores.php`, the admin Scores page, `admin/idea-image.php`, `admin/feedback-file.php`, the `beta/` game folder (the deploy step that uploads it is a no-op when the folder is missing), `includes/beta.php`, `includes/beta-arcade.php`, the admin Games, Alpha/Beta, Ideas and Game feedback pages, the Arcade link in the footer, `assets/js/scores.js`, `a2hs.js`, the arcade and ideas CSS, the Ideas helpers, and the Ideas, game Feedback, Alpha/Beta, Leaderboards and Arcade-visibility permissions on the Users page (stored permission values are left as they are). The public site is the consulting site only. `site.webmanifest` and the iOS home-screen title now say Tylilo, not UDLR Arcade.
+- **Not the same thing.** `/admin/client-feedback.php` (consulting client feedback), `/client/feedback-file.php`, `/admin/client-feedback-file.php`, `includes/feedback-files.php`, and the Roadmap "Add to roadmap" box stay. Deploy still excludes leftover `feedback-files/` and `idea-images/` folders on the server.
+- The `udlr-scores-export-once` and `udlr-ideas-feedback-export-once` branches stay. Do not delete them.
 - The preview deploy check no longer expects `/arcade/` to return 200. It logs the 301.
-- When the preview is merged to `main`, the Alpha and ideas/feedback files are deleted there. Do that only with Ryan's OK, after UDLR Site confirms its exports are done.
 
-Privacy: `/privacy` says the Arcade moved, what `/arcade/migrate/` does, that old scores stay on this site for now, and that game ideas and feedback already saved stay in private storage until exported or deleted (December 5, 2026 note). If a game, a score submission or an ideas or feedback page ever comes back to this site, update the policy and its dates again.
-
-## Leaderboard API
-
-`/api/scores.php` is the shared leaderboard for game bots. It is same-origin JSON. `GET` is public. `POST` must come from this host: the browser sends `Origin` on a page fetch, and a non-browser bot must send `Origin` or `Referer` whose host matches the request `Host`. There is no cookie and no account. Storage is a SQLite file when PHP has PDO SQLite, otherwise a flocked JSON file. It is written to `tylilo-data/` next to the site root when that directory is outside the web root, or to `data/` inside the site (which `.htaccess` does not serve). The deploy excludes `data/` and `tests/`. Set `TYLILO_DATA_DIR` to move it. Do not commit the data directory. The raw network address is not stored. A HMAC of it is kept for at most 10 minutes of rate-limit history.
-
-Slugs and boards:
-
-| Game | `game` | Boards | Order | Unit | Range | Minimum play |
-| --- | --- | --- | --- | --- | --- | --- |
-| Solitaire | `solitaire` | `draw-1`, `draw-3` | higher wins | points | 0–20000 | 20 seconds |
-| Red Rain | `red-rain` | `easy`, `normal`, `expert`, `insane` | higher wins | points | 0–5000000 | 30 seconds |
-| Pop Spiral | `pop-spiral` | `default` | higher wins | points | 0–5000000 | 20 seconds |
-| Jungle Rescue | `jungle-rescue` | `easy`, `normal`, `expert` | higher wins | points | 0–5000000 | 20 seconds |
-| Jungle Rescue | `jungle-rescue` | `easy-time`, `normal-time`, `expert-time` | lower wins | seconds | 1–7200 | 20 seconds |
-
-Jungle Rescue has one score board and one time board per difficulty (labels `Easy`, `Normal`, `Expert`, `Easy time`, `Normal time`, `Expert time`). A time is a completion time in whole seconds. Pop Spiral, Jungle Rescue, and Red Rain report a level (`'levels' => true` in the game config). Their boards are the ones that show it. Solitaire does not.
-
-Each Jungle Rescue board also has `group` (the difficulty) and `short` (`Score` or `Time`) in the `GET` response. The Arcade groups boards that have `group`: Easy shows Score and Time together, then Normal, then Expert. Boards without `group` (every other game) show one after another as before.
-
-Legacy aliases. A game can list `'aliases' => ['old-board' => 'new-board']` in `tylilo_score_games()`. An alias still accepts `op:start` and `op:submit`, but it is never listed (not in a `GET` without `board`, not in the Arcade, not on the admin pages), and its scores are stored on the target board. Jungle Rescue has two, kept so v2.17 and older keep saving: `default` → `easy` and `time` → `easy-time`. Tokens stay bound to the board that was asked for, so a token from `op:start` with `board:"default"` must be submitted with `board:"default"` (a submit to `easy` with that token is HTTP 400). `op:start` on an alias also returns `"storedAs":"easy"`. `GET ...&board=default` returns the `easy` board. A seed on an alias board is stored on its target. Remove an alias only when no live build still sends it.
-
-One-time migrations. `tylilo_score_migrations()` lists data changes that run once per store, right after the seeds, and are then remembered by id in the same applied list as the seeds (the `seeds` table in SQLite, the `seeds` array in JSON). They work the same on both stores and must be safe on an empty store. `jungle-rescue-difficulty-split-2026-11-21` moved every Jungle Rescue row on `default` to `easy` and on `time` to `easy-time` (those runs had no difficulty recorded), and deleted LOGAN 187100, a cheat-code run, at Ryan’s request on Nov 21, 2026. On Nov 27, 2026 Ryan asked for it back, and `jungle-rescue-restore-logan-187100-2026-11-27` puts LOGAN 187100 on `easy` once.
-
-Read the top scores:
-
-`GET /api/scores.php?game=solitaire&board=draw-1&limit=10`
-
-`board` is optional. Omit it to get every board for that game. `limit` defaults to 10 and is capped at 25. A missing game or board is HTTP 404.
-
-```json
-{"ok":true,"game":"solitaire","limit":10,"boards":[{"board":"draw-1","label":"Draw 1","order":"desc","unit":"points","levels":false,"scores":[{"name":"Ada","score":1500,"at":"2026-11-21T12:00:00+00:00","level":null}]}]}
-```
-
-`levels` is true only for games that report a level. Every public score includes `level`. It is `null` when the run did not send one. Unlike `version`, `level` is public.
-
-Start a run, once, when the run begins:
-
-`POST /api/scores.php` with `Content-Type: application/json`
-
-```json
-{"op":"start","game":"solitaire","board":"draw-1"}
-```
-
-```json
-{"ok":true,"token":"<signed>","minPlayedMs":20000,"game":"solitaire","board":"draw-1"}
-```
-
-The token is `<base64url payload>.<hex hmac-sha256>`. It is tied to that game and board, lasts 6 hours, and works once. `minPlayedMs` is the shortest run this board will accept.
-
-Save the score after the run has lasted at least that long in real time:
-
-```json
-{"op":"submit","game":"solitaire","board":"draw-1","name":"Ada","score":1500,"playedMs":45000,"version":"1.1.6","token":"<signed>"}
-```
-
-A game that reports levels can send the optional `level` as a JSON whole number from 1 to 999:
-
-```json
-{"op":"submit","game":"pop-spiral","board":"default","name":"Ada","score":1500,"playedMs":30000,"version":"0.2.5","level":7,"token":"<signed>"}
-```
-
-`level` is optional. Omit it, or send `null` or `""`, and the score is stored with `level` null. A present value must be a JSON integer from 1 to 999. Strings, floats, booleans, `0`, and `1000` are HTTP 400 with `Level must be a whole number from 1 to 999.` The stored value is kept in both the SQLite and JSON stores. Older rows stay null. The public `GET` and the `scores` array in a successful submit include `level`. The Arcade shows `Lv 7` only on boards whose game has `levels` set. The private admin Games page and the leaderboard moderation page show it too.
-
-`version` is optional. Omit it, or send `null` or `""`, and the score is stored with no version. When present it is a string of 1–16 characters from `0-9`, `A-Z`, `a-z`, `.`, `_`, and `-` only. Anything else is HTTP 400. The public `GET`, and the `scores` array in a successful submit, never include `version`. Older rows stay null. The private admin Games page shows it and can clear one board.
-
-`score` and `playedMs` are whole numbers. `playedMs` must be at least `minPlayedMs`, must not be longer than the token’s age plus 15 seconds, and the token itself must already be at least `minPlayedMs` old. `name` is 1–12 characters: letters, numbers, spaces, and `. ' - ! ? ,`. A fixed word list rejects names after a leetspeak fold (`0`→o, `1`→i, `3`→e, `4`→a, `5`→s, `@`→a, `$`→s, symbols removed, repeated letters collapsed). The check is on the whole name and on each word, not on a substring, so ordinary words that merely contain a fragment still pass. If `board` is omitted on submit it defaults to `default`, which Solitaire and Red Rain do not have.
-
-Cheat runs. A submit whose `cheat` field is truthy (`true`, `1`, or a non-empty string other than `"0"`) is HTTP 400 with `Cheat runs are not saved.`, for every game, before any other check. Nothing is stored and the token is not used up. Games should not submit cheat-code runs at all. The flag is a server-side backstop for a game that sends one. Omit `cheat`, or send `false`, for a normal run.
-
-Success is HTTP 200: `{"ok":true,"rank":1,"scores":[...]}` where `scores` is the top 10 for that board and `rank` counts every stored row, not just the top 10. The site keeps the best 100 rows per board. One network can save 5 scores in 10 minutes, across every game. The sixth is HTTP 429.
-
-Other errors are `{"ok":false,"error":"<plain sentence>"}` with HTTP 400 (name, score, token, play time, or a cheat run), 403 (cross-site POST), 404 (unknown game or board), 405 (not GET or POST), 413 (body over 4096 bytes), or 500 (storage failure). `GET` does not require `Origin`.
+Privacy: `/privacy` says the Arcade moved, that leftover browser keys are unused, and that this site no longer serves the scores API, the migrate page, or saved game ideas and feedback (December 25, 2026 note). If a game, a score submission or an ideas or feedback page ever comes back to this site, update the policy and its dates again.
 
 ## Preview logins
 

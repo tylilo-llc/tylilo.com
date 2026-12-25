@@ -19,7 +19,7 @@ function tylilo_admin_here(string $href, string $path): bool
 
 /**
  * Admin navigation groups for the current person.
- * Order: Home, Consulting, Site, Software, Arcade. Empty groups are
+ * Order: Home, Consulting, Site, Software. Empty groups are
  * omitted, except Software, which the owner sees with a coming-later note
  * until those tools exist. Log out follows the last group (see the menu HTML).
  *
@@ -74,19 +74,9 @@ function tylilo_admin_menu_groups(array $user): array
     $site[] = ['/admin/notifications.php', 'Notifications'];
     $groups[] = ['id' => 'site', 'label' => 'Site', 'links' => $site, 'logout' => false];
 
-    // Software sits directly below Site, and Arcade is last.
+    // Software sits directly below Site.
     if (tylilo_admin_is_owner($user)) {
         $groups[] = ['id' => 'software', 'label' => 'Software', 'links' => [['', 'Coming later', 'note']], 'logout' => false];
-    }
-
-    // The games moved to udlr.games (roadmap #68, #91). Only the saved scores
-    // stay here, until UDLR Site says they can go too.
-    $arcade = [];
-    if (tylilo_admin_can($user, 'leaderboards')) {
-        $arcade[] = ['/admin/scores.php', 'Scores'];
-    }
-    if ($arcade !== []) {
-        $groups[] = ['id' => 'arcade', 'label' => 'Arcade', 'links' => $arcade, 'logout' => false];
     }
 
     return $groups;
@@ -332,41 +322,6 @@ function tylilo_admin_dashboard_card(array $user, array $group): string
         }
     } elseif ($id === 'software') {
         $body = '<p>Castmaker and other tools will appear here.</p>';
-    } elseif ($id === 'arcade') {
-        $scores = 0;
-        $latest = '';
-        try {
-            if (tylilo_admin_can($user, 'leaderboards')) {
-                require_once dirname(__DIR__) . '/includes/scores.php';
-                $data = tylilo_scores_with(static fn (array $stored): array => $stored);
-                $bestAt = 0;
-                foreach ($data['scores'] as $row) {
-                    if (!is_array($row)) {
-                        continue;
-                    }
-                    $scores++;
-                    $at = (int) ($row['at'] ?? 0);
-                    if ($at >= $bestAt) {
-                        $bestAt = $at;
-                        $name = trim((string) ($row['name'] ?? ''));
-                        $score = (string) ($row['score'] ?? '');
-                        $game = (string) ($row['game'] ?? '');
-                        $latest = trim($name . ($score !== '' ? ', ' . $score : '') . ($game !== '' ? ' on ' . $game : ''));
-                    }
-                }
-            }
-        } catch (Throwable $e) {
-            $scores = 0;
-        }
-        if (tylilo_admin_can($user, 'leaderboards')) {
-            $body .= $scores === 0
-                ? '<p>No scores on file.</p>'
-                : '<p>' . $scores . ' ' . ($scores === 1 ? 'score' : 'scores') . ' on file' . ($latest !== '' ? '. Latest: ' . tylilo_e($latest) : '') . '.</p>';
-            $actions[] = ['/admin/scores.php', 'View scores'];
-        }
-        if ($body === '') {
-            $body = '<p>Arcade tools you can use are in the menu.</p>';
-        }
     } elseif ($id === 'site') {
         if (tylilo_admin_can($user, 'roadmap')) {
             $active = 0;

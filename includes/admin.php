@@ -9,7 +9,6 @@ if (!defined('TYLILO_BOOTSTRAPPED')) {
 
 require_once __DIR__ . '/turnstile.php';
 require_once __DIR__ . '/admin-access.php';
-require_once __DIR__ . '/feedback-files.php';
 
 function tylilo_admin_boot(): void
 {
@@ -292,8 +291,7 @@ function tylilo_admin_next_id(array $rows): int
 
 function tylilo_admin_seed(array $data): array
 {
-    // No seed rows. The Arcade moved to udlr.games (roadmap #68). Stored version
-    // history, ideas and feedback stay in the data, just not shown here.
+    // No seed rows. The Arcade moved to udlr.games (roadmap #68).
     return $data;
 }
 
